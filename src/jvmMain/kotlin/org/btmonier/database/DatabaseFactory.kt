@@ -62,6 +62,7 @@ object DatabaseFactory {
             ?: "postgres"
 
         val finalMaxPoolSize = maximumPoolSize
+            ?: System.getenv("DB_MAX_POOL_SIZE")?.toIntOrNull()
             ?: props?.getProperty("database.maxPoolSize")?.toIntOrNull()
             ?: 10
 

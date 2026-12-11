@@ -1,0 +1,56 @@
+# Movie Omnibus on the Droplet. Lives in /opt/movie-omnibus beside Caddyfile,
+# backup.sh, .env and secrets/gcs-key.json. See docs/DEPLOYMENT.md.
+services:
+  app:
+    image: ghcr.io/btmonier/movie_omnibus:latest
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./secrets/gcs-key.json:/run/secrets/gcs-key.json:ro
+    # Reachable by Caddy on the Compose network only, never from the internet
+    expose:
+      - "8080"
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q OK <&3"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+  # Only runs when asked: docker compose --profile backup run --rm backup
+  # (backup.sh does this nightly from cron). Match the major version to
+  # Supabase's Postgres, which pg_dump refuses to dump if it is newer.
+  backup:
+    image: postgres:17
+    profiles: ["backup"]
+    env_file: .env
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        file="/backups/moviedb_$$(date +%Y%m%d_%H%M%S).dump"
+        PGPASSWORD="$$DB_PASSWORD" pg_dump --format=custom --no-owner --no-privileges \
+          --dbname="$${DATABASE_URL#jdbc:}" --username="$$DB_USER" --file="$$file"
+        find /backups -name 'moviedb_*.dump' -mtime +14 -delete
+        echo "Saved $$file"
+
+volumes:
+  caddy_data:
+  caddy_config:

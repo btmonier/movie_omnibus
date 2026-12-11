@@ -1,0 +1,17 @@
+# Caddy fetches and renews the Let's Encrypt certificate for this name on its
+# own, as long as movies.btmonier.org points at this Droplet and ports 80/443
+# are open. It passes X-Forwarded-Proto/For on to the app.
+movies.btmonier.org {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	reverse_proxy app:8080
+}

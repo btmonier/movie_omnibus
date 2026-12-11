@@ -1,0 +1,27 @@
+# Build output and caches
+.git
+.gradle
+.kotlin
+build
+kotlin-js-store
+.pixi
+
+# Local secrets and data
+database.properties
+gcs.properties
+*.env
+.env
+backups
+data
+output
+migration
+
+# Not needed to build the image
+.idea
+.vscode
+.cursor
+.claude
+.github
+deploy
+docs
+scripts

@@ -83,6 +83,12 @@ kotlin {
                 implementation("io.ktor:ktor-server-cors:3.0.3")
                 implementation("io.ktor:ktor-server-call-logging:3.0.3")
                 implementation("io.ktor:ktor-server-status-pages:3.0.3")
+                implementation("io.ktor:ktor-server-forwarded-header:3.0.3")
+                implementation("io.ktor:ktor-server-auth:3.0.3")
+                implementation("io.ktor:ktor-server-sessions:3.0.3")
+
+                // Password hashing for the login
+                implementation("at.favre.lib:bcrypt:0.10.2")
 
                 // Exposed ORM and database dependencies
                 implementation("org.jetbrains.exposed:exposed-core:0.55.0")
@@ -108,6 +114,7 @@ kotlin {
                 implementation("org.jetbrains.kotlin:kotlin-test")
                 implementation("io.mockk:mockk:1.13.13")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+                implementation("io.ktor:ktor-server-test-host:3.0.3")
             }
         }
 
@@ -186,6 +193,29 @@ tasks.register<JavaExec>("runServer") {
     val jvmTarget = kotlin.targets.getByName("jvm") as org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
     classpath = jvmTarget.compilations.getByName("main").runtimeDependencyFiles + jvmTarget.compilations.getByName("main").output.allOutputs
     mainClass.set("org.btmonier.server.ServerKt")
+
+    // Use the same Java toolchain as the project (Java 21)
+    javaLauncher.set(javaToolchains.launcherFor {
+        languageVersion.set(JavaLanguageVersion.of(21))
+    })
+
+    // Local runs open without a login unless one is configured. The deployed
+    // server runs from the Docker image and never goes through this task.
+    val propsFile = file("database.properties")
+    val loginConfigured = System.getenv("AUTH_DISABLED") != null ||
+        System.getenv("AUTH_USERNAME") != null ||
+        (propsFile.exists() && propsFile.readLines().any { it.trim().startsWith("auth.") })
+    if (!loginConfigured) environment("AUTH_DISABLED", "true")
+}
+
+// Custom task for making the bcrypt hash that AUTH_PASSWORD_HASH holds
+tasks.register<JavaExec>("hashPassword") {
+    group = "application"
+    description = "Prompt for a password and print its bcrypt hash for AUTH_PASSWORD_HASH"
+    val jvmTarget = kotlin.targets.getByName("jvm") as org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
+    classpath = jvmTarget.compilations.getByName("main").runtimeDependencyFiles + jvmTarget.compilations.getByName("main").output.allOutputs
+    mainClass.set("org.btmonier.server.HashPasswordKt")
+    standardInput = System.`in`
 
     // Use the same Java toolchain as the project (Java 21)
     javaLauncher.set(javaToolchains.launcherFor {
@@ -397,12 +427,17 @@ tasks.register<Exec>("backupDatabase") {
             ?: "postgres"
 
         // Parse database name and host from JDBC URL
-        // Format: jdbc:postgresql://host:port/database
-        val urlPattern = Regex("jdbc:postgresql://([^:]+):(\\d+)/(.+)")
+        // Format: jdbc:postgresql://host:port/database[?options]
+        val urlPattern = Regex("jdbc:postgresql://([^:/]+):(\\d+)/([^?]+)(?:\\?(.*))?")
         val matchResult = urlPattern.find(dbUrl)
         val dbHost = matchResult?.groupValues?.get(1) ?: "localhost"
         val dbPort = matchResult?.groupValues?.get(2) ?: "5432"
         val dbName = matchResult?.groupValues?.get(3) ?: "moviedb"
+        val sslMode = matchResult?.groupValues?.get(4)
+            ?.split("&")
+            ?.firstOrNull { it.startsWith("sslmode=") }
+            ?.substringAfter("=")
+        if (sslMode != null) environment("PGSSLMODE", sslMode)
 
         // Create backups directory if it doesn't exist
         val backupDir = file("backups")
@@ -436,6 +471,17 @@ tasks.register<Exec>("backupDatabase") {
     doLast {
         println("Database backup completed successfully!")
     }
+}
+
+// Collect the server jar and its runtime dependencies for the Docker image,
+// which runs: java -cp "lib/*" org.btmonier.server.ServerKt
+tasks.register<Sync>("installServer") {
+    group = "distribution"
+    description = "Copy the server jar and its runtime dependencies into build/server/lib"
+    val jvmTarget = kotlin.targets.getByName("jvm") as org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
+    from(tasks.named("jvmJar"))
+    from(jvmTarget.compilations.getByName("main").runtimeDependencyFiles)
+    into(layout.buildDirectory.dir("server/lib"))
 }
 
 tasks.register("devAll") {

@@ -4,9 +4,13 @@
 # The name of your GCS bucket (required)
 gcs.bucket=your-bucket-name
 
-# Path to your service account JSON key file (required)
+# Path to your service account JSON key file (required), or the name of an
+# environment variable that holds the path
 # The service account needs storage.objects.get permission on the bucket
 gcs.credentials.path=/path/to/service-account-key.json
+
+# Environment variables take precedence over this file:
+# GCS_BUCKET, GCS_CREDENTIALS_FILE, GCS_SIGNED_URL_MINUTES
 
 # Duration in minutes for signed URLs (optional, default: 60)
 # Signed URLs will expire after this time

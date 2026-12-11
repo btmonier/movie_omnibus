@@ -993,7 +993,7 @@ class MovieForm(private val container: Element, private val onSave: suspend (Mov
 
     private suspend fun getMovieById(id: Int): MovieMetadata? {
         return try {
-            val response = kotlinx.browser.window.fetch("$API_BASE_URL/movies/$id").await()
+            val response = apiFetch("$API_BASE_URL/movies/$id").await()
             if (!response.ok) return null
             val jsonText = response.text().await()
             kotlinx.serialization.json.Json.decodeFromString(MovieMetadata.serializer(), jsonText)

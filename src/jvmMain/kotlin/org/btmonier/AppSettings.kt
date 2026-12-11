@@ -13,6 +13,57 @@ object AppSettings {
         if (file.exists()) Properties().apply { file.inputStream().use { load(it) } } else null
     }
 
+    private fun setting(envName: String, propName: String): String? =
+        (System.getenv(envName) ?: props?.getProperty(propName))?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** Port the web server listens on. Set `PORT` or `server.port`. */
+    val port: Int by lazy {
+        setting("PORT", "server.port")?.toIntOrNull()?.takeIf { it in 1..65535 } ?: 8080
+    }
+
+    /**
+     * Folder holding the built frontend (`index.html` and the JS bundle). When
+     * unset the server looks in the Gradle build output. Set `STATIC_DIR` or
+     * `server.staticDir`.
+     */
+    val staticDir: String? by lazy { setting("STATIC_DIR", "server.staticDir") }
+
+    /**
+     * Switches the login off. Only for running on your own machine; the server
+     * otherwise refuses to start without the login settings below. Set
+     * `AUTH_DISABLED=true` or `auth.disabled=true`.
+     */
+    val authDisabled: Boolean by lazy {
+        setting("AUTH_DISABLED", "auth.disabled").equals("true", ignoreCase = true)
+    }
+
+    /** The one username allowed in. Set `AUTH_USERNAME` or `auth.username`. */
+    val authUsername: String? by lazy { setting("AUTH_USERNAME", "auth.username") }
+
+    /**
+     * Bcrypt hash of the password, from `./gradlew hashPassword`. Set
+     * `AUTH_PASSWORD_HASH` or `auth.passwordHash`.
+     */
+    val authPasswordHash: String? by lazy { setting("AUTH_PASSWORD_HASH", "auth.passwordHash") }
+
+    /**
+     * Hex keys that sign and encrypt the session cookie: `openssl rand -hex 32`
+     * for the signing key, `openssl rand -hex 16` for the encryption key.
+     * Changing either signs every browser out. Set `SESSION_SIGN_KEY` /
+     * `SESSION_ENCRYPT_KEY` or `session.signKey` / `session.encryptKey`.
+     */
+    val sessionSignKey: String? by lazy { setting("SESSION_SIGN_KEY", "session.signKey") }
+    val sessionEncryptKey: String? by lazy { setting("SESSION_ENCRYPT_KEY", "session.encryptKey") }
+
+    /**
+     * Whether the session cookie is only sent over HTTPS. Leave on in
+     * production; turn off to try the login over plain http://localhost. Set
+     * `SESSION_COOKIE_SECURE=false` or `session.cookieSecure=false`.
+     */
+    val sessionCookieSecure: Boolean by lazy {
+        !setting("SESSION_COOKIE_SECURE", "session.cookieSecure").equals("false", ignoreCase = true)
+    }
+
     /**
      * Sales tax rate applied to purchases when none is given. Defaults to Iowa's
      * 6%. Set `DEFAULT_TAX_RATE=0.07` or `tax.rate=0.07` to change it.

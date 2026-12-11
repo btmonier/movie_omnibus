@@ -28,37 +28,42 @@ class GcsService private constructor(
         private const val DEFAULT_DURATION_MINUTES = 60L
 
         /**
-         * Create a GcsService instance from configuration file.
-         * Returns null if configuration is missing or invalid.
+         * Create a GcsService instance from the environment (`GCS_BUCKET`,
+         * `GCS_CREDENTIALS_FILE`, `GCS_SIGNED_URL_MINUTES`) or, failing that,
+         * the configuration file. Returns null if configuration is missing or invalid.
          */
         fun createFromConfig(): GcsService? {
             val logger = LoggerFactory.getLogger(GcsService::class.java)
             val configFile = File(CONFIG_FILE)
+            val envBucket = System.getenv("GCS_BUCKET")?.takeIf { it.isNotBlank() }
 
-            if (!configFile.exists()) {
-                logger.info("GCS configuration file not found: $CONFIG_FILE. GCS integration disabled.")
+            if (envBucket == null && !configFile.exists()) {
+                logger.info("GCS not configured (no GCS_BUCKET or $CONFIG_FILE). GCS integration disabled.")
                 return null
             }
 
             val props = Properties()
-            try {
-                configFile.inputStream().use { props.load(it) }
-            } catch (e: Exception) {
-                logger.error("Failed to load GCS configuration: ${e.message}")
-                return null
+            if (configFile.exists()) {
+                try {
+                    configFile.inputStream().use { props.load(it) }
+                } catch (e: Exception) {
+                    logger.error("Failed to load GCS configuration: ${e.message}")
+                    return null
+                }
             }
 
-            val bucketName = props.getProperty("gcs.bucket")
+            val bucketName = envBucket ?: props.getProperty("gcs.bucket")
             if (bucketName.isNullOrBlank()) {
-                logger.error("GCS bucket name not configured in $CONFIG_FILE")
+                logger.error("GCS bucket name not configured in GCS_BUCKET or $CONFIG_FILE")
                 return null
             }
 
-            val credentialsPath = System.getenv(
-                props.getProperty("gcs.credentials.path")
-            )
+            // gcs.credentials.path names an environment variable holding the
+            // path; a literal path is accepted too
+            val credentialsPath = System.getenv("GCS_CREDENTIALS_FILE")?.takeIf { it.isNotBlank() }
+                ?: props.getProperty("gcs.credentials.path")?.let { System.getenv(it) ?: it }
             if (credentialsPath.isNullOrBlank()) {
-                logger.error("GCS credentials path not configured in $CONFIG_FILE")
+                logger.error("GCS credentials path not configured in GCS_CREDENTIALS_FILE or $CONFIG_FILE")
                 return null
             }
 
@@ -68,8 +73,9 @@ class GcsService private constructor(
                 return null
             }
 
-            val durationMinutes = props.getProperty("gcs.signed.url.duration.minutes")
-                ?.toLongOrNull() ?: DEFAULT_DURATION_MINUTES
+            val durationMinutes = System.getenv("GCS_SIGNED_URL_MINUTES")?.toLongOrNull()
+                ?: props.getProperty("gcs.signed.url.duration.minutes")?.toLongOrNull()
+                ?: DEFAULT_DURATION_MINUTES
 
             return try {
                 val credentials = FileInputStream(credentialsFile).use { stream ->

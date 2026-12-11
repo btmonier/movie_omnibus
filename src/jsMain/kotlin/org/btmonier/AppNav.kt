@@ -182,6 +182,7 @@ fun TagConsumer<*>.appNavbar(
                 (standalone + groups).sortedBy { it.first }.forEach { (_, draw) -> draw() }
 
                 settingsButton(onCategoriesClosed)
+                signOutButton()
             }
         }
     }
@@ -370,10 +371,18 @@ internal fun FlowContent.addItemButton(onClick: () -> Unit) {
 }
 
 private fun FlowContent.settingsButton(onCategoriesClosed: () -> Unit) {
+    navIconButton("Settings", "mdi-cog") { AppNav.openSettings(onCategoriesClosed) }
+}
+
+private fun FlowContent.signOutButton() {
+    navIconButton("Sign out", "mdi-logout") { mainScope.launch { signOut() } }
+}
+
+private fun FlowContent.navIconButton(label: String, icon: String, onClick: () -> Unit) {
     a {
         href = "#"
-        attributes["title"] = "Settings"
-        attributes["aria-label"] = "Settings"
+        attributes["title"] = label
+        attributes["aria-label"] = label
         style = """
             display: flex;
             align-items: center;
@@ -393,10 +402,10 @@ private fun FlowContent.settingsButton(onCategoriesClosed: () -> Unit) {
         attributes["onmouseout"] = "this.style.backgroundColor='transparent'; this.style.borderColor='rgba(255,255,255,0.2)'; this.style.color='#e0e0e0'"
         onClickFunction = { e ->
             e.preventDefault()
-            AppNav.openSettings(onCategoriesClosed)
+            onClick()
         }
         span {
-            classes = setOf("mdi", "mdi-cog")
+            classes = setOf("mdi", icon)
             style = "font-size: 20px;"
         }
     }

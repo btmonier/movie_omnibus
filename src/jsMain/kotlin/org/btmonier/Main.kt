@@ -12,11 +12,28 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.builtins.ListSerializer
 import org.w3c.fetch.RequestInit
 import org.w3c.fetch.Response
+import kotlin.js.Promise
 
 val mainScope = MainScope()
 
-// API base URL - change this for production
-const val API_BASE_URL = "http://localhost:8080/api"
+// Relative, because the server that hosts this page also serves the API
+const val API_BASE_URL = "/api"
+
+/**
+ * `window.fetch` for the app's own API. A 401 means the login session has
+ * ended, so the browser is sent to the login page.
+ */
+fun apiFetch(input: String, init: RequestInit = RequestInit()): Promise<Response> =
+    window.fetch(input, init).then { response ->
+        if (response.status.toInt() == 401) window.location.href = "/login"
+        response
+    }
+
+/** End the login session and go back to the login page. */
+suspend fun signOut() {
+    runCatching { window.fetch("/logout", RequestInit(method = "POST")).await() }
+    window.location.href = "/login"
+}
 
 fun main() {
     mainScope.launch {
@@ -44,7 +61,7 @@ fun main() {
  * Fetch all movies from the API (legacy - use fetchMoviesPaginated for large datasets).
  */
 suspend fun fetchMoviesFromApi(): List<MovieMetadata> {
-    val response = window.fetch("$API_BASE_URL/movies").await()
+    val response = apiFetch("$API_BASE_URL/movies").await()
     if (!response.ok) {
         throw Exception("Failed to fetch movies: ${response.status} ${response.statusText}")
     }
@@ -96,7 +113,7 @@ suspend fun fetchMoviesPaginated(
     sortDirection?.let { if (it.isNotBlank()) params.add("sortDirection=$it") }
 
     val queryString = "?" + params.joinToString("&")
-    val response = window.fetch("$API_BASE_URL/movies$queryString").await()
+    val response = apiFetch("$API_BASE_URL/movies$queryString").await()
 
     if (!response.ok) {
         throw Exception("Failed to fetch movies: ${response.status} ${response.statusText}")
@@ -110,7 +127,7 @@ suspend fun fetchMoviesPaginated(
  * Fetch filter options for genres (as strings).
  */
 suspend fun fetchGenreOptions(): List<String> {
-    val response = window.fetch("$API_BASE_URL/movies/genres").await()
+    val response = apiFetch("$API_BASE_URL/movies/genres").await()
     val json = response.text().await()
     return Json.decodeFromString(json)
 }
@@ -119,7 +136,7 @@ suspend fun fetchGenreOptions(): List<String> {
  * Fetch filter options for subgenres (as strings) - only returns subgenres assigned to movies.
  */
 suspend fun fetchSubgenreOptions(): List<String> {
-    val response = window.fetch("$API_BASE_URL/movies/subgenres").await()
+    val response = apiFetch("$API_BASE_URL/movies/subgenres").await()
     val json = response.text().await()
     return Json.decodeFromString(json)
 }
@@ -128,7 +145,7 @@ suspend fun fetchSubgenreOptions(): List<String> {
  * Fetch filter options for collections (as strings) - only returns collections assigned to movies.
  */
 suspend fun fetchCollectionOptions(): List<String> {
-    val response = window.fetch("$API_BASE_URL/movies/collections").await()
+    val response = apiFetch("$API_BASE_URL/movies/collections").await()
     val json = response.text().await()
     return Json.decodeFromString(json)
 }
@@ -137,7 +154,7 @@ suspend fun fetchCollectionOptions(): List<String> {
  * Create a new movie via the API.
  */
 suspend fun createMovie(movie: MovieMetadata): MovieMetadata {
-    val response = window.fetch("$API_BASE_URL/movies", RequestInit(
+    val response = apiFetch("$API_BASE_URL/movies", RequestInit(
         method = "POST",
         headers = js("({'Content-Type': 'application/json'})"),
         body = Json.encodeToString(MovieMetadata.serializer(), movie)
@@ -179,7 +196,7 @@ private fun extractErrorMessage(body: String): String? {
  * Note: ID parameter will need to be determined from the existing movie URL
  */
 suspend fun updateMovie(id: Int, movie: MovieMetadata): MovieMetadata {
-    val response = window.fetch("$API_BASE_URL/movies/$id", RequestInit(
+    val response = apiFetch("$API_BASE_URL/movies/$id", RequestInit(
         method = "PUT",
         headers = js("({'Content-Type': 'application/json'})"),
         body = Json.encodeToString(MovieMetadata.serializer(), movie)
@@ -198,7 +215,7 @@ suspend fun updateMovie(id: Int, movie: MovieMetadata): MovieMetadata {
  * Delete a movie via the API.
  */
 suspend fun deleteMovie(id: Int): Boolean {
-    val response = window.fetch("$API_BASE_URL/movies/$id", RequestInit(
+    val response = apiFetch("$API_BASE_URL/movies/$id", RequestInit(
         method = "DELETE"
     )).await()
 
@@ -209,7 +226,7 @@ suspend fun deleteMovie(id: Int): Boolean {
  * Fetch a single movie by ID.
  */
 suspend fun getMovieById(id: Int): MovieMetadata? {
-    val response = window.fetch("$API_BASE_URL/movies/$id").await()
+    val response = apiFetch("$API_BASE_URL/movies/$id").await()
     if (!response.ok) return null
     val jsonText = response.text().await()
     return Json.decodeFromString(MovieMetadata.serializer(), jsonText)
@@ -219,7 +236,7 @@ suspend fun getMovieById(id: Int): MovieMetadata? {
  * Fetch physical media entries for a movie.
  */
 suspend fun fetchPhysicalMediaForMovie(movieId: Int): List<PhysicalMedia> {
-    val response = window.fetch("$API_BASE_URL/movies/$movieId/physical-media").await()
+    val response = apiFetch("$API_BASE_URL/movies/$movieId/physical-media").await()
     if (!response.ok) {
         throw Exception("Failed to fetch physical media: ${response.status} ${response.statusText}")
     }
@@ -231,7 +248,7 @@ suspend fun fetchPhysicalMediaForMovie(movieId: Int): List<PhysicalMedia> {
  * Create a new physical media entry for a movie.
  */
 suspend fun createPhysicalMedia(movieId: Int, physicalMedia: PhysicalMedia): PhysicalMedia {
-    val response = window.fetch("$API_BASE_URL/movies/$movieId/physical-media", RequestInit(
+    val response = apiFetch("$API_BASE_URL/movies/$movieId/physical-media", RequestInit(
         method = "POST",
         headers = js("({'Content-Type': 'application/json'})"),
         body = Json.encodeToString(PhysicalMedia.serializer(), physicalMedia)
@@ -250,7 +267,7 @@ suspend fun createPhysicalMedia(movieId: Int, physicalMedia: PhysicalMedia): Phy
  * Update an existing physical media entry.
  */
 suspend fun updatePhysicalMedia(id: Int, physicalMedia: PhysicalMedia): PhysicalMedia {
-    val response = window.fetch("$API_BASE_URL/physical-media/$id", RequestInit(
+    val response = apiFetch("$API_BASE_URL/physical-media/$id", RequestInit(
         method = "PUT",
         headers = js("({'Content-Type': 'application/json'})"),
         body = Json.encodeToString(PhysicalMedia.serializer(), physicalMedia)
@@ -269,7 +286,7 @@ suspend fun updatePhysicalMedia(id: Int, physicalMedia: PhysicalMedia): Physical
  * Delete a physical media entry.
  */
 suspend fun deletePhysicalMedia(id: Int): Boolean {
-    val response = window.fetch("$API_BASE_URL/physical-media/$id", RequestInit(
+    val response = apiFetch("$API_BASE_URL/physical-media/$id", RequestInit(
         method = "DELETE"
     )).await()
 
@@ -332,7 +349,7 @@ suspend fun fetchReleasesPaginated(
     sortField?.let { if (it.isNotBlank()) params.add("sortField=$it") }
     sortDirection?.let { if (it.isNotBlank()) params.add("sortDirection=$it") }
 
-    val response = window.fetch("$API_BASE_URL/releases?" + params.joinToString("&")).await()
+    val response = apiFetch("$API_BASE_URL/releases?" + params.joinToString("&")).await()
     if (!response.ok) {
         throw Exception("Failed to fetch releases: ${response.status} ${response.statusText}")
     }
@@ -343,7 +360,7 @@ suspend fun fetchReleasesPaginated(
  * Get a single release with its films.
  */
 suspend fun fetchRelease(id: Int): Release {
-    val response = window.fetch("$API_BASE_URL/releases/$id").await()
+    val response = apiFetch("$API_BASE_URL/releases/$id").await()
     if (!response.ok) {
         throw Exception("Failed to fetch release: ${response.status} ${response.statusText}")
     }
@@ -362,7 +379,7 @@ suspend fun fetchReleaseFilms(
     val params = mutableListOf("page=$page", "pageSize=$pageSize")
     search?.let { if (it.isNotBlank()) params.add("search=${encodeURIComponent(it)}") }
 
-    val response = window.fetch("$API_BASE_URL/releases/$releaseId/movies?" + params.joinToString("&")).await()
+    val response = apiFetch("$API_BASE_URL/releases/$releaseId/movies?" + params.joinToString("&")).await()
     if (!response.ok) {
         throw Exception("Failed to fetch films: ${response.status} ${response.statusText}")
     }
@@ -374,7 +391,7 @@ suspend fun fetchReleaseFilms(
  */
 suspend fun searchReleases(query: String, limit: Int = 20): List<ReleaseSummary> {
     if (query.isBlank()) return emptyList()
-    val response = window.fetch("$API_BASE_URL/releases/search?q=${encodeURIComponent(query)}&limit=$limit").await()
+    val response = apiFetch("$API_BASE_URL/releases/search?q=${encodeURIComponent(query)}&limit=$limit").await()
     if (!response.ok) return emptyList()
     return Json.decodeFromString(ListSerializer(ReleaseSummary.serializer()), response.text().await())
 }
@@ -384,13 +401,13 @@ suspend fun searchReleases(query: String, limit: Int = 20): List<ReleaseSummary>
  */
 suspend fun findReleaseByBluRayUrl(url: String): ReleaseSummary? {
     if (url.isBlank()) return null
-    val response = window.fetch("$API_BASE_URL/releases/by-bluray-url?url=${encodeURIComponent(url)}").await()
+    val response = apiFetch("$API_BASE_URL/releases/by-bluray-url?url=${encodeURIComponent(url)}").await()
     if (!response.ok) return null
     return Json.decodeFromString(ReleaseSummary.serializer(), response.text().await())
 }
 
 suspend fun createRelease(release: Release): Release {
-    val response = window.fetch("$API_BASE_URL/releases", RequestInit(
+    val response = apiFetch("$API_BASE_URL/releases", RequestInit(
         method = "POST",
         headers = js("({'Content-Type': 'application/json'})"),
         body = Json.encodeToString(Release.serializer(), release)
@@ -403,7 +420,7 @@ suspend fun createRelease(release: Release): Release {
 }
 
 suspend fun updateRelease(id: Int, release: Release): Release {
-    val response = window.fetch("$API_BASE_URL/releases/$id", RequestInit(
+    val response = apiFetch("$API_BASE_URL/releases/$id", RequestInit(
         method = "PUT",
         headers = js("({'Content-Type': 'application/json'})"),
         body = Json.encodeToString(Release.serializer(), release)
@@ -416,7 +433,7 @@ suspend fun updateRelease(id: Int, release: Release): Release {
 }
 
 suspend fun deleteRelease(id: Int): Boolean {
-    val response = window.fetch("$API_BASE_URL/releases/$id", RequestInit(method = "DELETE")).await()
+    val response = apiFetch("$API_BASE_URL/releases/$id", RequestInit(method = "DELETE")).await()
     return response.ok
 }
 
@@ -429,7 +446,7 @@ suspend fun linkMovieToRelease(
     entryLetter: String? = null,
     alternateTitle: String? = null
 ): Boolean {
-    val response = window.fetch("$API_BASE_URL/releases/$releaseId/movies", RequestInit(
+    val response = apiFetch("$API_BASE_URL/releases/$releaseId/movies", RequestInit(
         method = "POST",
         headers = js("({'Content-Type': 'application/json'})"),
         body = Json.encodeToString(
@@ -448,7 +465,7 @@ suspend fun linkMovieToRelease(
  * Take a film off a release.
  */
 suspend fun unlinkMovieFromRelease(releaseId: Int, movieId: Int): Boolean {
-    val response = window.fetch(
+    val response = apiFetch(
         "$API_BASE_URL/releases/$releaseId/movies/$movieId",
         RequestInit(method = "DELETE")
     ).await()
@@ -458,13 +475,13 @@ suspend fun unlinkMovieFromRelease(releaseId: Int, movieId: Int): Boolean {
 // ==================== Watched Entries API ====================
 
 suspend fun fetchWatchedEntriesForMovie(movieId: Int): List<WatchedEntry> {
-    val response = window.fetch("$API_BASE_URL/movies/$movieId/watched").await()
+    val response = apiFetch("$API_BASE_URL/movies/$movieId/watched").await()
     val json = response.text().await()
     return Json.decodeFromString(json)
 }
 
 suspend fun createWatchedEntry(movieId: Int, watchedEntry: WatchedEntry): WatchedEntry {
-    val response = window.fetch("$API_BASE_URL/movies/$movieId/watched", RequestInit(
+    val response = apiFetch("$API_BASE_URL/movies/$movieId/watched", RequestInit(
         method = "POST",
         headers = js("({'Content-Type': 'application/json'})"),
         body = Json.encodeToString(WatchedEntry.serializer(), watchedEntry)
@@ -475,7 +492,7 @@ suspend fun createWatchedEntry(movieId: Int, watchedEntry: WatchedEntry): Watche
 }
 
 suspend fun updateWatchedEntry(id: Int, watchedEntry: WatchedEntry): WatchedEntry {
-    val response = window.fetch("$API_BASE_URL/watched/$id", RequestInit(
+    val response = apiFetch("$API_BASE_URL/watched/$id", RequestInit(
         method = "PUT",
         headers = js("({'Content-Type': 'application/json'})"),
         body = Json.encodeToString(WatchedEntry.serializer(), watchedEntry)
@@ -486,7 +503,7 @@ suspend fun updateWatchedEntry(id: Int, watchedEntry: WatchedEntry): WatchedEntr
 }
 
 suspend fun deleteWatchedEntry(id: Int): Boolean {
-    val response = window.fetch("$API_BASE_URL/watched/$id", RequestInit(
+    val response = apiFetch("$API_BASE_URL/watched/$id", RequestInit(
         method = "DELETE"
     )).await()
 
@@ -508,19 +525,19 @@ data class SubgenreResponse(
 )
 
 suspend fun fetchAllGenres(): List<GenreResponse> {
-    val response = window.fetch("$API_BASE_URL/genres").await()
+    val response = apiFetch("$API_BASE_URL/genres").await()
     val json = response.text().await()
     return Json.decodeFromString(json)
 }
 
 suspend fun fetchAllSubgenres(): List<SubgenreResponse> {
-    val response = window.fetch("$API_BASE_URL/subgenres").await()
+    val response = apiFetch("$API_BASE_URL/subgenres").await()
     val json = response.text().await()
     return Json.decodeFromString(json)
 }
 
 suspend fun createGenre(name: String): GenreResponse {
-    val response = window.fetch("$API_BASE_URL/genres", RequestInit(
+    val response = apiFetch("$API_BASE_URL/genres", RequestInit(
         method = "POST",
         headers = js("({'Content-Type': 'application/json'})"),
         body = """{"name": "$name"}"""
@@ -531,7 +548,7 @@ suspend fun createGenre(name: String): GenreResponse {
 }
 
 suspend fun createSubgenre(name: String): SubgenreResponse {
-    val response = window.fetch("$API_BASE_URL/subgenres", RequestInit(
+    val response = apiFetch("$API_BASE_URL/subgenres", RequestInit(
         method = "POST",
         headers = js("({'Content-Type': 'application/json'})"),
         body = """{"name": "$name"}"""
@@ -557,13 +574,13 @@ private data class CollectionRequestBody(
 )
 
 suspend fun fetchAllCollections(): List<CollectionResponse> {
-    val response = window.fetch("$API_BASE_URL/collections").await()
+    val response = apiFetch("$API_BASE_URL/collections").await()
     val json = response.text().await()
     return Json.decodeFromString(json)
 }
 
 suspend fun createCollection(name: String, description: String? = null): CollectionResponse {
-    val response = window.fetch("$API_BASE_URL/collections", RequestInit(
+    val response = apiFetch("$API_BASE_URL/collections", RequestInit(
         method = "POST",
         headers = js("({'Content-Type': 'application/json'})"),
         body = Json.encodeToString(CollectionRequestBody.serializer(), CollectionRequestBody(name, description))
@@ -587,7 +604,7 @@ data class DistributorResponse(
 )
 
 suspend fun fetchAllDistributors(): List<DistributorResponse> {
-    val response = window.fetch("$API_BASE_URL/distributors").await()
+    val response = apiFetch("$API_BASE_URL/distributors").await()
     val json = response.text().await()
     return Json.decodeFromString(json)
 }
@@ -597,7 +614,7 @@ suspend fun fetchAllDistributors(): List<DistributorResponse> {
  * pickers. Same lookup table the Manage Categories "Stores" tab edits.
  */
 suspend fun fetchAllStores(): List<String> {
-    val response = window.fetch("$API_BASE_URL/stores").await()
+    val response = apiFetch("$API_BASE_URL/stores").await()
     if (!response.ok) throw Exception("Failed to load stores: ${response.errorMessage()}")
     return Json.decodeFromString<List<DistributorResponse>>(response.text().await()).map { it.name }
 }
@@ -625,7 +642,7 @@ object StoreOptions {
 }
 
 suspend fun createDistributor(name: String): DistributorResponse {
-    val response = window.fetch("$API_BASE_URL/distributors", RequestInit(
+    val response = apiFetch("$API_BASE_URL/distributors", RequestInit(
         method = "POST",
         headers = js("({'Content-Type': 'application/json'})"),
         body = """{"name": "$name"}"""
@@ -680,7 +697,7 @@ private data class CategoryMergeRequestBody(
  * Get the available category types and how many entries each one holds.
  */
 suspend fun fetchCategoryTypes(): List<CategoryTypeSummary> {
-    val response = window.fetch("$API_BASE_URL/categories").await()
+    val response = apiFetch("$API_BASE_URL/categories").await()
     if (!response.ok) {
         throw Exception("Failed to load category types: ${response.text().await()}")
     }
@@ -692,7 +709,7 @@ suspend fun fetchCategoryTypes(): List<CategoryTypeSummary> {
  * themes, countries) along with how many movies use it.
  */
 suspend fun fetchCategoryEntries(type: String): List<CategoryEntryResponse> {
-    val response = window.fetch("$API_BASE_URL/categories/$type").await()
+    val response = apiFetch("$API_BASE_URL/categories/$type").await()
     if (!response.ok) {
         throw Exception("Failed to load $type: ${response.text().await()}")
     }
@@ -700,7 +717,7 @@ suspend fun fetchCategoryEntries(type: String): List<CategoryEntryResponse> {
 }
 
 suspend fun createCategoryEntry(type: String, name: String, description: String? = null): CategorySaveResponse {
-    val response = window.fetch("$API_BASE_URL/categories/$type", RequestInit(
+    val response = apiFetch("$API_BASE_URL/categories/$type", RequestInit(
         method = "POST",
         headers = js("({'Content-Type': 'application/json'})"),
         body = Json.encodeToString(CategoryRequestBody.serializer(), CategoryRequestBody(name, description))
@@ -724,7 +741,7 @@ suspend fun renameCategoryEntry(
     description: String? = null,
     allowMerge: Boolean = false
 ): CategorySaveResponse {
-    val response = window.fetch("$API_BASE_URL/categories/$type/$id?allowMerge=$allowMerge", RequestInit(
+    val response = apiFetch("$API_BASE_URL/categories/$type/$id?allowMerge=$allowMerge", RequestInit(
         method = "PUT",
         headers = js("({'Content-Type': 'application/json'})"),
         body = Json.encodeToString(CategoryRequestBody.serializer(), CategoryRequestBody(name, description))
@@ -741,7 +758,7 @@ suspend fun renameCategoryEntry(
  * Fold entries into a single surviving entry.
  */
 suspend fun mergeCategoryEntries(type: String, sourceIds: List<Int>, targetId: Int): CategorySaveResponse {
-    val response = window.fetch("$API_BASE_URL/categories/$type/merge", RequestInit(
+    val response = apiFetch("$API_BASE_URL/categories/$type/merge", RequestInit(
         method = "POST",
         headers = js("({'Content-Type': 'application/json'})"),
         body = Json.encodeToString(
@@ -758,7 +775,7 @@ suspend fun mergeCategoryEntries(type: String, sourceIds: List<Int>, targetId: I
 }
 
 suspend fun deleteCategoryEntry(type: String, id: Int): Boolean {
-    val response = window.fetch("$API_BASE_URL/categories/$type/$id", RequestInit(
+    val response = apiFetch("$API_BASE_URL/categories/$type/$id", RequestInit(
         method = "DELETE"
     )).await()
 
@@ -797,7 +814,7 @@ data class ScrapeResponse(
  * Returns scraped movie data or error information if the movie already exists.
  */
 suspend fun scrapeLetterboxdUrl(url: String): ScrapeResponse {
-    val response = window.fetch("$API_BASE_URL/movies/scrape", RequestInit(
+    val response = apiFetch("$API_BASE_URL/movies/scrape", RequestInit(
         method = "POST",
         headers = js("({'Content-Type': 'application/json'})"),
         body = Json.encodeToString(ScrapeRequest.serializer(), ScrapeRequest(url))
@@ -826,7 +843,7 @@ data class PhysicalMediaScrapeResponse(
  * Returns a preview PhysicalMedia (no id) used to prefill the form.
  */
 suspend fun scrapeBluRayUrl(url: String): PhysicalMediaScrapeResponse {
-    val response = window.fetch("$API_BASE_URL/physical-media/scrape", RequestInit(
+    val response = apiFetch("$API_BASE_URL/physical-media/scrape", RequestInit(
         method = "POST",
         headers = js("({'Content-Type': 'application/json'})"),
         body = Json.encodeToString(BluRayScrapeRequest.serializer(), BluRayScrapeRequest(url))
@@ -842,7 +859,7 @@ suspend fun scrapeBluRayUrl(url: String): PhysicalMediaScrapeResponse {
  * Get all unique countries for filtering.
  */
 suspend fun fetchAllCountries(): List<String> {
-    val response = window.fetch("$API_BASE_URL/movies/countries").await()
+    val response = apiFetch("$API_BASE_URL/movies/countries").await()
     val json = response.text().await()
     return Json.decodeFromString(json)
 }
@@ -851,7 +868,7 @@ suspend fun fetchAllCountries(): List<String> {
  * Get all unique media types for filtering.
  */
 suspend fun fetchAllMediaTypes(): List<String> {
-    val response = window.fetch("$API_BASE_URL/movies/media-types").await()
+    val response = apiFetch("$API_BASE_URL/movies/media-types").await()
     val json = response.text().await()
     return Json.decodeFromString(json)
 }
@@ -876,7 +893,7 @@ suspend fun fetchRandomUnwatchedMovie(
     mediaTypes.forEach { params.add("mediaType=${encodeURIComponent(it)}") }
     
     val queryString = if (params.isNotEmpty()) "?" + params.joinToString("&") else ""
-    val response = window.fetch("$API_BASE_URL/movies/random$queryString").await()
+    val response = apiFetch("$API_BASE_URL/movies/random$queryString").await()
     
     if (!response.ok) return null
     
@@ -907,7 +924,7 @@ suspend fun fetchUnwatchedMovieCount(
     mediaTypes.forEach { params.add("mediaType=${encodeURIComponent(it)}") }
     
     val queryString = if (params.isNotEmpty()) "?" + params.joinToString("&") else ""
-    val response = window.fetch("$API_BASE_URL/movies/random/count$queryString").await()
+    val response = apiFetch("$API_BASE_URL/movies/random/count$queryString").await()
     
     val json = response.text().await()
     val result: CountResponse = Json.decodeFromString(json)
@@ -924,7 +941,7 @@ data class PhysicalMediaCoverageResponse(
  * Get how many movies in the whole collection have at least one physical media entry.
  */
 suspend fun fetchPhysicalMediaCoverage(): PhysicalMediaCoverageResponse {
-    val response = window.fetch("$API_BASE_URL/movies/stats/physical-media").await()
+    val response = apiFetch("$API_BASE_URL/movies/stats/physical-media").await()
     if (!response.ok) {
         throw Exception("Failed to fetch physical media coverage: ${response.status} ${response.statusText}")
     }
@@ -1039,7 +1056,7 @@ private suspend fun Response.errorMessage(): String {
  * Client settings, such as the default sales tax rate for the purchase form.
  */
 suspend fun fetchSettings(): SettingsResponse {
-    val response = window.fetch("$API_BASE_URL/settings").await()
+    val response = apiFetch("$API_BASE_URL/settings").await()
     if (!response.ok) throw Exception("Failed to fetch settings: ${response.errorMessage()}")
     return Json.decodeFromString(SettingsResponse.serializer(), response.text().await())
 }
@@ -1070,19 +1087,19 @@ suspend fun fetchWishlist(
     if (atTarget) params.add("atTarget=true")
     if (inStock) params.add("inStock=true")
 
-    val response = window.fetch("$API_BASE_URL/wishlist?" + params.joinToString("&")).await()
+    val response = apiFetch("$API_BASE_URL/wishlist?" + params.joinToString("&")).await()
     if (!response.ok) throw Exception("Failed to fetch wishlist: ${response.errorMessage()}")
     return Json.decodeFromString(WishlistListResponse.serializer(), response.text().await())
 }
 
 suspend fun fetchWishlistSummary(): WishlistSummary {
-    val response = window.fetch("$API_BASE_URL/wishlist/summary").await()
+    val response = apiFetch("$API_BASE_URL/wishlist/summary").await()
     if (!response.ok) throw Exception("Failed to fetch wishlist summary: ${response.errorMessage()}")
     return Json.decodeFromString(WishlistSummary.serializer(), response.text().await())
 }
 
 suspend fun fetchWishlistItem(id: Int): WishlistItem {
-    val response = window.fetch("$API_BASE_URL/wishlist/$id").await()
+    val response = apiFetch("$API_BASE_URL/wishlist/$id").await()
     if (!response.ok) throw Exception("Failed to fetch wishlist item: ${response.errorMessage()}")
     return Json.decodeFromString(WishlistItem.serializer(), response.text().await())
 }
@@ -1092,7 +1109,7 @@ suspend fun fetchWishlistItem(id: Int): WishlistItem {
  * item or owned release instead of creating a duplicate.
  */
 suspend fun importWishlistItem(request: WishlistImportRequest): WishlistImportResponse {
-    val response = window.fetch("$API_BASE_URL/wishlist/import", RequestInit(
+    val response = apiFetch("$API_BASE_URL/wishlist/import", RequestInit(
         method = "POST",
         headers = jsonHeaders,
         body = Json.encodeToString(WishlistImportRequest.serializer(), request)
@@ -1101,7 +1118,7 @@ suspend fun importWishlistItem(request: WishlistImportRequest): WishlistImportRe
 }
 
 suspend fun createWishlistItem(item: WishlistItem): WishlistItem {
-    val response = window.fetch("$API_BASE_URL/wishlist", RequestInit(
+    val response = apiFetch("$API_BASE_URL/wishlist", RequestInit(
         method = "POST",
         headers = jsonHeaders,
         body = Json.encodeToString(WishlistItem.serializer(), item)
@@ -1111,7 +1128,7 @@ suspend fun createWishlistItem(item: WishlistItem): WishlistItem {
 }
 
 suspend fun updateWishlistItem(id: Int, item: WishlistItem): WishlistItem {
-    val response = window.fetch("$API_BASE_URL/wishlist/$id", RequestInit(
+    val response = apiFetch("$API_BASE_URL/wishlist/$id", RequestInit(
         method = "PUT",
         headers = jsonHeaders,
         body = Json.encodeToString(WishlistItem.serializer(), item)
@@ -1121,12 +1138,12 @@ suspend fun updateWishlistItem(id: Int, item: WishlistItem): WishlistItem {
 }
 
 suspend fun deleteWishlistItem(id: Int): Boolean {
-    val response = window.fetch("$API_BASE_URL/wishlist/$id", RequestInit(method = "DELETE")).await()
+    val response = apiFetch("$API_BASE_URL/wishlist/$id", RequestInit(method = "DELETE")).await()
     return response.ok
 }
 
 suspend fun setWishlistItemMovies(id: Int, movieIds: List<Int>): WishlistItem {
-    val response = window.fetch("$API_BASE_URL/wishlist/$id/movies", RequestInit(
+    val response = apiFetch("$API_BASE_URL/wishlist/$id/movies", RequestInit(
         method = "PUT",
         headers = jsonHeaders,
         body = Json.encodeToString(WishlistMoviesRequest.serializer(), WishlistMoviesRequest(movieIds))
@@ -1139,7 +1156,7 @@ suspend fun setWishlistItemMovies(id: Int, movieIds: List<Int>): WishlistItem {
  * Move an item to a new status. Reaching OWNED creates or joins a release.
  */
 suspend fun transitionWishlistItem(id: Int, request: WishlistTransitionRequest): WishlistItem {
-    val response = window.fetch("$API_BASE_URL/wishlist/$id/status", RequestInit(
+    val response = apiFetch("$API_BASE_URL/wishlist/$id/status", RequestInit(
         method = "POST",
         headers = jsonHeaders,
         body = Json.encodeToString(WishlistTransitionRequest.serializer(), request)
@@ -1150,7 +1167,7 @@ suspend fun transitionWishlistItem(id: Int, request: WishlistTransitionRequest):
 
 /** Put several items on one order, with tax and shipping entered once. */
 suspend fun createWishlistOrder(request: WishlistOrderRequest): WishlistOrderResponse {
-    val response = window.fetch("$API_BASE_URL/wishlist/orders", RequestInit(
+    val response = apiFetch("$API_BASE_URL/wishlist/orders", RequestInit(
         method = "POST",
         headers = jsonHeaders,
         body = Json.encodeToString(WishlistOrderRequest.serializer(), request)
@@ -1160,14 +1177,14 @@ suspend fun createWishlistOrder(request: WishlistOrderRequest): WishlistOrderRes
 }
 
 suspend fun fetchOrder(id: Int): Order {
-    val response = window.fetch("$API_BASE_URL/orders/$id").await()
+    val response = apiFetch("$API_BASE_URL/orders/$id").await()
     if (!response.ok) throw Exception("Failed to fetch the order: ${response.errorMessage()}")
     return Json.decodeFromString(Order.serializer(), response.text().await())
 }
 
 /** Replace an order's shared fields, and its lines' subtotals and tracking URLs. */
 suspend fun updateOrder(id: Int, order: Order): Order {
-    val response = window.fetch("$API_BASE_URL/orders/$id", RequestInit(
+    val response = apiFetch("$API_BASE_URL/orders/$id", RequestInit(
         method = "PUT",
         headers = jsonHeaders,
         body = Json.encodeToString(Order.serializer(), order)
@@ -1178,7 +1195,7 @@ suspend fun updateOrder(id: Int, order: Order): Order {
 
 /** Move several items to one status at once; nothing changes if any of them fails. */
 suspend fun bulkTransitionWishlistItems(request: WishlistBulkTransitionRequest): List<WishlistItem> {
-    val response = window.fetch("$API_BASE_URL/wishlist/bulk-status", RequestInit(
+    val response = apiFetch("$API_BASE_URL/wishlist/bulk-status", RequestInit(
         method = "POST",
         headers = jsonHeaders,
         body = Json.encodeToString(WishlistBulkTransitionRequest.serializer(), request)
@@ -1188,7 +1205,7 @@ suspend fun bulkTransitionWishlistItems(request: WishlistBulkTransitionRequest):
 }
 
 suspend fun addWishlistPriceObservation(id: Int, observation: PriceObservation): WishlistItem {
-    val response = window.fetch("$API_BASE_URL/wishlist/$id/prices", RequestInit(
+    val response = apiFetch("$API_BASE_URL/wishlist/$id/prices", RequestInit(
         method = "POST",
         headers = jsonHeaders,
         body = Json.encodeToString(PriceObservation.serializer(), observation)
@@ -1203,7 +1220,7 @@ suspend fun updateWishlistPriceObservation(
     observationId: Int,
     observation: PriceObservation
 ): WishlistItem {
-    val response = window.fetch("$API_BASE_URL/wishlist/$id/prices/$observationId", RequestInit(
+    val response = apiFetch("$API_BASE_URL/wishlist/$id/prices/$observationId", RequestInit(
         method = "PUT",
         headers = jsonHeaders,
         body = Json.encodeToString(PriceObservation.serializer(), observation)
@@ -1213,12 +1230,12 @@ suspend fun updateWishlistPriceObservation(
 }
 
 suspend fun deleteWishlistPriceObservation(id: Int, observationId: Int): Boolean {
-    val response = window.fetch("$API_BASE_URL/wishlist/$id/prices/$observationId", RequestInit(method = "DELETE")).await()
+    val response = apiFetch("$API_BASE_URL/wishlist/$id/prices/$observationId", RequestInit(method = "DELETE")).await()
     return response.ok
 }
 
 suspend fun refreshWishlistItemPrice(id: Int): PriceRefreshResponse {
-    val response = window.fetch("$API_BASE_URL/wishlist/$id/refresh-price", RequestInit(method = "POST")).await()
+    val response = apiFetch("$API_BASE_URL/wishlist/$id/refresh-price", RequestInit(method = "POST")).await()
     return Json.decodeFromString(PriceRefreshResponse.serializer(), response.text().await())
 }
 
@@ -1228,7 +1245,7 @@ suspend fun refreshWishlistItemPrice(id: Int): PriceRefreshResponse {
  */
 suspend fun searchVendorCandidates(id: Int, query: String? = null): VendorSearchResponse {
     val suffix = query?.trim()?.takeIf { it.isNotEmpty() }?.let { "?q=${encodeURIComponent(it)}" } ?: ""
-    val response = window.fetch("$API_BASE_URL/wishlist/$id/vendor-search$suffix").await()
+    val response = apiFetch("$API_BASE_URL/wishlist/$id/vendor-search$suffix").await()
     if (!response.ok) throw Exception("Failed to search stores: ${response.errorMessage()}")
     return Json.decodeFromString(VendorSearchResponse.serializer(), response.text().await())
 }
@@ -1246,7 +1263,7 @@ suspend fun addWishlistVendorLink(
     vendor: String? = null,
     price: Double? = null
 ): WishlistItem {
-    val response = window.fetch("$API_BASE_URL/wishlist/$id/vendor-links", RequestInit(
+    val response = apiFetch("$API_BASE_URL/wishlist/$id/vendor-links", RequestInit(
         method = "POST",
         headers = jsonHeaders,
         body = Json.encodeToString(VendorLinkRequest.serializer(), VendorLinkRequest(url, vendor, price))
@@ -1256,7 +1273,7 @@ suspend fun addWishlistVendorLink(
 }
 
 suspend fun deleteWishlistVendorLink(id: Int, linkId: Int): WishlistItem {
-    val response = window.fetch("$API_BASE_URL/wishlist/$id/vendor-links/$linkId", RequestInit(method = "DELETE")).await()
+    val response = apiFetch("$API_BASE_URL/wishlist/$id/vendor-links/$linkId", RequestInit(method = "DELETE")).await()
     if (!response.ok) throw Exception("Failed to remove the store: ${response.errorMessage()}")
     return Json.decodeFromString(WishlistItem.serializer(), response.text().await())
 }
@@ -1267,7 +1284,7 @@ suspend fun deleteWishlistVendorLink(id: Int, linkId: Int): WishlistItem {
  */
 suspend fun refreshAllWishlistPrices(force: Boolean = false): BulkPriceRefreshResponse {
     val url = "$API_BASE_URL/wishlist/refresh-prices" + if (force) "?force=true" else ""
-    val response = window.fetch(url, RequestInit(method = "POST")).await()
+    val response = apiFetch(url, RequestInit(method = "POST")).await()
     if (!response.ok) throw Exception("Failed to refresh prices: ${response.errorMessage()}")
     return Json.decodeFromString(BulkPriceRefreshResponse.serializer(), response.text().await())
 }
@@ -1278,14 +1295,14 @@ suspend fun refreshAllWishlistPrices(force: Boolean = false): BulkPriceRefreshRe
  */
 suspend fun startWishlistPriceRefresh(force: Boolean = false): RefreshProgressResponse {
     val url = "$API_BASE_URL/wishlist/refresh-prices/start" + if (force) "?force=true" else ""
-    val response = window.fetch(url, RequestInit(method = "POST")).await()
+    val response = apiFetch(url, RequestInit(method = "POST")).await()
     if (!response.ok) throw Exception("Failed to start the refresh: ${response.errorMessage()}")
     return Json.decodeFromString(RefreshProgressResponse.serializer(), response.text().await())
 }
 
 /** How far the running (or last) refresh pass got, or null if there was none. */
 suspend fun fetchWishlistPriceRefreshProgress(): RefreshProgressResponse? {
-    val response = window.fetch("$API_BASE_URL/wishlist/refresh-prices/progress").await()
+    val response = apiFetch("$API_BASE_URL/wishlist/refresh-prices/progress").await()
     if (response.status == 404.toShort()) return null
     if (!response.ok) throw Exception("Failed to read refresh progress: ${response.errorMessage()}")
     return Json.decodeFromString(RefreshProgressResponse.serializer(), response.text().await())
@@ -1294,14 +1311,14 @@ suspend fun fetchWishlistPriceRefreshProgress(): RefreshProgressResponse? {
 // ==================== Purchase API ====================
 
 suspend fun fetchReleasePurchase(releaseId: Int): Purchase? {
-    val response = window.fetch("$API_BASE_URL/releases/$releaseId/purchase").await()
+    val response = apiFetch("$API_BASE_URL/releases/$releaseId/purchase").await()
     if (response.status.toInt() == 404) return null
     if (!response.ok) throw Exception("Failed to fetch purchase: ${response.errorMessage()}")
     return Json.decodeFromString(Purchase.serializer(), response.text().await())
 }
 
 suspend fun saveReleasePurchase(releaseId: Int, purchase: Purchase): Purchase {
-    val response = window.fetch("$API_BASE_URL/releases/$releaseId/purchase", RequestInit(
+    val response = apiFetch("$API_BASE_URL/releases/$releaseId/purchase", RequestInit(
         method = "PUT",
         headers = jsonHeaders,
         body = Json.encodeToString(Purchase.serializer(), purchase)
@@ -1311,7 +1328,7 @@ suspend fun saveReleasePurchase(releaseId: Int, purchase: Purchase): Purchase {
 }
 
 suspend fun deleteReleasePurchase(releaseId: Int): Boolean {
-    val response = window.fetch("$API_BASE_URL/releases/$releaseId/purchase", RequestInit(method = "DELETE")).await()
+    val response = apiFetch("$API_BASE_URL/releases/$releaseId/purchase", RequestInit(method = "DELETE")).await()
     return response.ok
 }
 

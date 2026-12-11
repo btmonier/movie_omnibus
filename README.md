@@ -53,6 +53,7 @@ To run the steps by hand instead:
 | `./gradlew compareData --args="--input file.json"`     | Compare database with JSON file |
 | `./gradlew migrateData --args="--input file.json"`     | Import JSON to database         |
 | `./gradlew scrapeLetterboxd --args="--input file.csv"` | Bulk scrape from CSV            |
+| `./gradlew -q hashPassword`                            | Make the login password hash    |
 | `./gradlew test`                                       | Run tests                       |
 
 ## Documentation
@@ -60,6 +61,7 @@ To run the steps by hand instead:
 - [Database Setup](docs/database_setup.md): PostgreSQL setup, API reference
 - [Web Viewer](docs/web_viewer.md): Frontend architecture
 - [CLI Utilities](docs/cli_utilities.md): Command-line tools
+- [Deployment](docs/DEPLOYMENT.md): Running online at movies.btmonier.org (DigitalOcean Droplet, Supabase, login)
 
 ## Tech Stack
 

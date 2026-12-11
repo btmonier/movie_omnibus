@@ -43,9 +43,11 @@ bin/
 # Mac OS
 .DS_Store
 
-# Database / GCS
+# Database / GCS / deployment secrets
 database.properties
 gcs.properties
+.env
+secrets/
 
 # Backups
 backups/
