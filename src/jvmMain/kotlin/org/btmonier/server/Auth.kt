@@ -32,6 +32,7 @@ data class UserSession(val username: String, val issuedAt: Long)
 class AuthConfig(
     val username: String,
     private val passwordHash: String,
+    private val totp: Totp,
     val signKey: ByteArray,
     val encryptKey: ByteArray,
     val secureCookie: Boolean = true,
@@ -40,7 +41,7 @@ class AuthConfig(
 ) {
     init {
         require(passwordHash.startsWith("\$2")) {
-            "AUTH_PASSWORD_HASH is not a bcrypt hash. Make one with ./gradlew -q hashPassword"
+            "AUTH_PASSWORD_HASH is not a bcrypt hash. Make one with ./gradlew -q setupLogin"
         }
         require(signKey.size >= 16) {
             "SESSION_SIGN_KEY must be at least 16 bytes (32 hex characters). Make one with openssl rand -hex 32"
@@ -51,13 +52,17 @@ class AuthConfig(
         }
     }
 
-    /** True when both match. The password is hashed even for a wrong username, so timing gives nothing away. */
-    fun checkCredentials(username: String, password: String): Boolean {
+    /**
+     * True when all three match. The password is hashed even for a wrong
+     * username, so timing gives nothing away, and [code] is only used up once
+     * the other two are right.
+     */
+    fun checkCredentials(username: String, password: String, code: String): Boolean {
         val passwordMatches = runCatching {
             BCrypt.verifyer().verify(password.toCharArray(), passwordHash).verified
         }.getOrDefault(false)
         val usernameMatches = MessageDigest.isEqual(username.toByteArray(), this.username.toByteArray())
-        return usernameMatches && passwordMatches
+        return usernameMatches && passwordMatches && totp.accept(code)
     }
 
     fun newSession(): UserSession = UserSession(username, clock())
@@ -80,6 +85,7 @@ class AuthConfig(
             val settings = mapOf(
                 "AUTH_USERNAME" to AppSettings.authUsername,
                 "AUTH_PASSWORD_HASH" to AppSettings.authPasswordHash,
+                "AUTH_TOTP_SECRET" to AppSettings.authTotpSecret,
                 "SESSION_SIGN_KEY" to AppSettings.sessionSignKey,
                 "SESSION_ENCRYPT_KEY" to AppSettings.sessionEncryptKey
             )
@@ -92,11 +98,16 @@ class AuthConfig(
             return AuthConfig(
                 username = settings.getValue("AUTH_USERNAME")!!,
                 passwordHash = settings.getValue("AUTH_PASSWORD_HASH")!!,
+                totp = Totp(decodeTotpSecret(settings.getValue("AUTH_TOTP_SECRET")!!)),
                 signKey = decodeHexKey("SESSION_SIGN_KEY", settings.getValue("SESSION_SIGN_KEY")!!),
                 encryptKey = decodeHexKey("SESSION_ENCRYPT_KEY", settings.getValue("SESSION_ENCRYPT_KEY")!!),
                 secureCookie = AppSettings.sessionCookieSecure
             )
         }
+
+        private fun decodeTotpSecret(value: String): ByteArray =
+            runCatching { decodeBase32(value) }
+                .getOrElse { throw IllegalArgumentException("AUTH_TOTP_SECRET is not a base32 string") }
 
         private fun decodeHexKey(name: String, value: String): ByteArray =
             runCatching { hex(value) }.getOrElse { throw IllegalArgumentException("$name is not a hex string") }
@@ -193,7 +204,7 @@ fun Route.loginRoutes(config: AuthConfig?, throttle: LoginThrottle = LoginThrott
             return@get
         }
         val message = when (call.request.queryParameters["error"]) {
-            "invalid" -> "That username and password don't match."
+            "invalid" -> "Those sign-in details don't match."
             "locked" -> "Too many failed attempts. Try again in a few minutes."
             else -> null
         }
@@ -214,7 +225,7 @@ fun Route.loginRoutes(config: AuthConfig?, throttle: LoginThrottle = LoginThrott
         }
 
         val form = call.receiveParameters()
-        if (config.checkCredentials(form["username"].orEmpty(), form["password"].orEmpty())) {
+        if (config.checkCredentials(form["username"].orEmpty(), form["password"].orEmpty(), form["code"].orEmpty())) {
             throttle.reset(client)
             call.sessions.set(config.newSession())
             call.respondRedirect("/")

@@ -11,23 +11,25 @@ database.password=postgres
 # Connection pool settings
 database.maxPoolSize=10
 
-# Supabase instead of a local database: use the Session pooler details from
-# the dashboard's Connect dialog, and a small pool
-# database.url=jdbc:postgresql://aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
-# database.user=postgres.<project-ref>
-# database.maxPoolSize=5
+# The live database instead of the local one, through an SSH tunnel (see
+# docs/DEPLOYMENT.md, "Reaching the live database")
+# database.url=jdbc:postgresql://localhost:5433/moviedb
+# database.user=omnibus
+# database.password=<DB_PASSWORD from deploy/.env>
 
 # Login. Required unless switched off, which is only safe on your own machine.
 auth.disabled=true
 # auth.username=you
-# auth.passwordHash=<output of ./gradlew -q hashPassword>
-# session.signKey=<output of openssl rand -hex 32>
-# session.encryptKey=<output of openssl rand -hex 16>
+# The values ./gradlew setupLogin writes to deploy/.env, without the quotes:
+# auth.passwordHash=<AUTH_PASSWORD_HASH>
+# auth.totpSecret=<AUTH_TOTP_SECRET>
+# session.signKey=<SESSION_SIGN_KEY>
+# session.encryptKey=<SESSION_ENCRYPT_KEY>
 # Plain http://localhost cannot carry a secure cookie; turn this off to try the login locally
 # session.cookieSecure=false
 
 # Note: You can also use environment variables:
 # DATABASE_URL, DB_USER, DB_PASSWORD, DB_MAX_POOL_SIZE,
-# AUTH_DISABLED, AUTH_USERNAME, AUTH_PASSWORD_HASH,
+# AUTH_DISABLED, AUTH_USERNAME, AUTH_PASSWORD_HASH, AUTH_TOTP_SECRET,
 # SESSION_SIGN_KEY, SESSION_ENCRYPT_KEY, SESSION_COOKIE_SECURE
 # Environment variables take precedence over this file

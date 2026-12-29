@@ -1,10 +1,38 @@
 # Movie Omnibus on the Droplet. Lives in /opt/movie-omnibus beside Caddyfile,
 # backup.sh, .env and secrets/gcs-key.json. See docs/DEPLOYMENT.md.
+name: movie-omnibus
+
 services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: moviedb
+      POSTGRES_USER: omnibus
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?missing from .env}
+    # Loopback only: reachable from the Droplet itself, so through an SSH tunnel,
+    # but never from the internet. Never shorten this to "5433:5432": Docker
+    # publishes ports past the ufw firewall.
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # The version 18 image keeps its data in a subfolder of this
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP, which the image's first-run setup server does not listen on
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "omnibus", "-d", "moviedb"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+
   app:
-    image: ghcr.io/btmonier/movie_omnibus:latest
+    image: ghcr.io/btmonier/movie_omnibus:${OMNIBUS_TAG:-latest}
     restart: unless-stopped
     env_file: .env
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/moviedb
+      DB_USER: omnibus
     volumes:
       - ./secrets/gcs-key.json:/run/secrets/gcs-key.json:ro
     # Reachable by Caddy on the Compose network only, never from the internet
@@ -17,6 +45,9 @@ services:
       timeout: 5s
       start_period: 60s
       retries: 3
+    depends_on:
+      db:
+        condition: service_healthy
 
   caddy:
     image: caddy:2
@@ -32,25 +63,7 @@ services:
     depends_on:
       - app
 
-  # Only runs when asked: docker compose --profile backup run --rm backup
-  # (backup.sh does this nightly from cron). Match the major version to
-  # Supabase's Postgres, which pg_dump refuses to dump if it is newer.
-  backup:
-    image: postgres:17
-    profiles: ["backup"]
-    env_file: .env
-    volumes:
-      - ./backups:/backups
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        set -e
-        file="/backups/moviedb_$$(date +%Y%m%d_%H%M%S).dump"
-        PGPASSWORD="$$DB_PASSWORD" pg_dump --format=custom --no-owner --no-privileges \
-          --dbname="$${DATABASE_URL#jdbc:}" --username="$$DB_USER" --file="$$file"
-        find /backups -name 'moviedb_*.dump' -mtime +14 -delete
-        echo "Saved $$file"
-
 volumes:
+  db_data:
   caddy_data:
   caddy_config:

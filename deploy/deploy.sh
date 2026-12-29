@@ -24,7 +24,7 @@ scp -q docker-compose.yml Caddyfile backup.sh "$HOST:$APP_DIR/"
 
 echo "[2/3] Pulling the image and restarting"
 ssh "$HOST" "cd $APP_DIR && chmod +x backup.sh \
-    && docker compose pull app caddy \
+    && docker compose pull app caddy db \
     && docker compose up -d \
     && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile \
     && docker image prune -f > /dev/null"

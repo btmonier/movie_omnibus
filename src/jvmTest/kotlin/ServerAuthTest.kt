@@ -22,9 +22,11 @@ import kotlin.test.assertNull
 class ServerAuthTest {
 
     private val password = "correct horse battery staple"
+    private val totpSecret = ByteArray(20) { (it * 7).toByte() }
     private val config = AuthConfig(
         username = "brand",
         passwordHash = BCrypt.withDefaults().hashToString(4, password.toCharArray()),
+        totp = Totp(totpSecret),
         signKey = ByteArray(32) { it.toByte() },
         encryptKey = ByteArray(16) { (it + 100).toByte() }
     )
@@ -77,6 +79,7 @@ class ServerAuthTest {
         val login = client.submitForm("/login", parameters {
             append("username", "brand")
             append("password", password)
+            append("code", Totp(totpSecret).codeFor(System.currentTimeMillis()))
         }) { header("X-Forwarded-Proto", "https") }
         val cookie = login.headers.getAll(HttpHeaders.SetCookie)!!
             .first { it.startsWith("$SESSION_COOKIE=") }

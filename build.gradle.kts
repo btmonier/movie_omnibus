@@ -208,13 +208,13 @@ tasks.register<JavaExec>("runServer") {
     if (!loginConfigured) environment("AUTH_DISABLED", "true")
 }
 
-// Custom task for making the bcrypt hash that AUTH_PASSWORD_HASH holds
-tasks.register<JavaExec>("hashPassword") {
+// Custom task for making the login and database secrets in deploy/.env
+tasks.register<JavaExec>("setupLogin") {
     group = "application"
-    description = "Prompt for a password and print its bcrypt hash for AUTH_PASSWORD_HASH"
+    description = "Ask for a username and password and write the server secrets to deploy/.env (--replace-login)"
     val jvmTarget = kotlin.targets.getByName("jvm") as org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
     classpath = jvmTarget.compilations.getByName("main").runtimeDependencyFiles + jvmTarget.compilations.getByName("main").output.allOutputs
-    mainClass.set("org.btmonier.server.HashPasswordKt")
+    mainClass.set("org.btmonier.server.SetupLoginKt")
     standardInput = System.`in`
 
     // Use the same Java toolchain as the project (Java 21)

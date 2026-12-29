@@ -1,0 +1,6 @@
+# Copied to or run on Linux, where a CR breaks scripts and becomes part of
+# values in .env, so check these out with LF on Windows too
+*.sh text eol=lf
+gradlew text eol=lf
+Dockerfile text eol=lf
+deploy/** text eol=lf

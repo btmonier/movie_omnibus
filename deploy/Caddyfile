@@ -13,5 +13,11 @@ movies.btmonier.org {
 		-Server
 	}
 
+	# The only form open without signing in needs a few hundred bytes
+	@login path /login
+	request_body @login {
+		max_size 16KB
+	}
+
 	reverse_proxy app:8080
 }

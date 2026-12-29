@@ -41,10 +41,16 @@ object AppSettings {
     val authUsername: String? by lazy { setting("AUTH_USERNAME", "auth.username") }
 
     /**
-     * Bcrypt hash of the password, from `./gradlew hashPassword`. Set
+     * Bcrypt hash of the password, from `./gradlew setupLogin`. Set
      * `AUTH_PASSWORD_HASH` or `auth.passwordHash`.
      */
     val authPasswordHash: String? by lazy { setting("AUTH_PASSWORD_HASH", "auth.passwordHash") }
+
+    /**
+     * Base32 key shared with the authenticator app, from `./gradlew setupLogin`.
+     * Set `AUTH_TOTP_SECRET` or `auth.totpSecret`.
+     */
+    val authTotpSecret: String? by lazy { setting("AUTH_TOTP_SECRET", "auth.totpSecret") }
 
     /**
      * Hex keys that sign and encrypt the session cookie: `openssl rand -hex 32`

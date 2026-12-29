@@ -36,10 +36,16 @@ class AuthTest {
     private var now = 1_700_000_000_000L
     private val clock = { now }
 
+    private val totpSecret = ByteArray(20) { (it * 7).toByte() }
+
+    /** What the authenticator app shows at the test's current time. */
+    private fun currentCode() = Totp(totpSecret).codeFor(now)
+
     // Cost 4 keeps the tests quick; the real hash uses 12
     private val config = AuthConfig(
         username = "brand",
         passwordHash = BCrypt.withDefaults().hashToString(4, password.toCharArray()),
+        totp = Totp(totpSecret, clock),
         signKey = ByteArray(32) { it.toByte() },
         encryptKey = ByteArray(16) { (it + 100).toByte() },
         clock = clock
@@ -70,10 +76,12 @@ class AuthTest {
     private suspend fun HttpClient.signIn(
         username: String = "brand",
         password: String = this@AuthTest.password,
+        code: String? = currentCode(),
         clientIp: String = "203.0.113.5"
     ): HttpResponse = submitForm("/login", parameters {
         append("username", username)
         append("password", password)
+        if (code != null) append("code", code)
     }) {
         header("X-Forwarded-Proto", "https")
         header("X-Forwarded-For", clientIp)
@@ -149,6 +157,39 @@ class AuthTest {
     }
 
     @Test
+    fun `right password without a valid code is refused, with the same message`() = authTest { client ->
+        val wrong = if (currentCode() == "000000") "000001" else "000000"
+        for (code in listOf(null, "", wrong, "not a code", Totp(totpSecret).codeFor(now - 5.minutes.inWholeMilliseconds))) {
+            val response = client.signIn(code = code, clientIp = "203.0.113.${code.hashCode() and 0xFF}")
+            assertEquals("/login?error=invalid", response.headers[HttpHeaders.Location], "code: $code")
+            assertNull(response.sessionCookie())
+        }
+    }
+
+    @Test
+    fun `a code works once`() = authTest { client ->
+        val code = currentCode()
+        assertNotNull(client.signIn(code = code).sessionCookie())
+        assertNull(client.signIn(code = code).sessionCookie())
+
+        now += 30_000
+        assertNotNull(client.signIn().sessionCookie())
+    }
+
+    @Test
+    fun `a wrong password does not use up the code`() = authTest { client ->
+        assertNull(client.signIn(password = "nope").sessionCookie())
+        assertNotNull(client.signIn().sessionCookie())
+    }
+
+    @Test
+    fun `wrong codes count toward the lockout`() =
+        authTest(LoginThrottle(maxFailures = 5, window = 15.minutes, clock = clock)) { client ->
+            repeat(5) { client.signIn(code = "") }
+            assertEquals("/login?error=locked", client.signIn().headers[HttpHeaders.Location])
+        }
+
+    @Test
     fun `tampered cookie is rejected`() = authTest { client ->
         val cookie = client.signIn().sessionCookie()!!
         val tampered = cookie.dropLast(4) + "0000"
@@ -198,13 +239,14 @@ class AuthTest {
     @Test
     fun `malformed settings are refused`() {
         assertFailsWith<IllegalArgumentException> {
-            AuthConfig("brand", "plaintext", ByteArray(32), ByteArray(16))
+            AuthConfig("brand", "plaintext", Totp(totpSecret), ByteArray(32), ByteArray(16))
         }
         assertFailsWith<IllegalArgumentException> {
-            AuthConfig("brand", "\$2a\$04\$abcdefghijklmnopqrstuv", ByteArray(8), ByteArray(16))
+            AuthConfig("brand", "\$2a\$04\$abcdefghijklmnopqrstuv", Totp(totpSecret), ByteArray(8), ByteArray(16))
         }
         assertFailsWith<IllegalArgumentException> {
-            AuthConfig("brand", "\$2a\$04\$abcdefghijklmnopqrstuv", ByteArray(32), ByteArray(32))
+            AuthConfig("brand", "\$2a\$04\$abcdefghijklmnopqrstuv", Totp(totpSecret), ByteArray(32), ByteArray(32))
         }
+        assertFailsWith<IllegalArgumentException> { Totp(ByteArray(8)) }
     }
 }
