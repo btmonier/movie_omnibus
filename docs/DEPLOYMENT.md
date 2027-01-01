@@ -218,8 +218,27 @@ Run `./backup.sh` once by hand, then schedule it with `crontab -e`:
 30 3 * * * /opt/movie-omnibus/backup.sh >> /opt/movie-omnibus/backups/backup.log 2>&1
 ```
 
-Look at `backup.log`, or at the bucket, now and then: nothing sends an alert if a
-backup fails.
+### Alerts when a backup fails
+
+`backup.sh` can report each run to [Healthchecks.io](https://healthchecks.io),
+which emails you when a run fails, or when none has reported in, as when the
+Droplet is down. Only the result is sent, nothing from the database or the log.
+
+1. Make a free account there and add a check with the **Cron** schedule
+   `30 3 * * *`, time zone **UTC**, and a grace time of 1 hour.
+2. Copy its ping URL (`https://hc-ping.com/...`) into the Droplet's `.env`, and
+   into `deploy/.env` on the PC so that copying that file over later keeps it:
+
+   ```
+   BACKUP_PING_URL=https://hc-ping.com/<id>
+   ```
+
+3. Run `./backup.sh` on the Droplet. The check should turn green.
+4. To try the alert itself, open the ping URL with `/fail` on the end. An email
+   should arrive. Run `./backup.sh` again to turn the check green.
+
+With `BACKUP_PING_URL` empty there are no alerts, so look at `backup.log` or the
+bucket now and then.
 
 ### Restoring
 
