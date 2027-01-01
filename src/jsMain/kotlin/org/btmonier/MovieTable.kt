@@ -73,19 +73,26 @@ class MovieTable(private val container: Element) {
     // Loading state
     private var isLoading = false
     
+    /** Whether the phone layout's collapsed filters are showing. */
+    private var filtersOpen = false
+    private var dropdownDismissalInstalled = false
+
     // Track if we're using client-side filtering (for pagination)
     private var usingClientSideFiltering = false
 
-    private val metadataModal = MovieMetadataModal(container) {
-        // onClose callback - nothing special needed
-    }
+    private val metadataModal = MovieMetadataModal(
+        container,
+        onEdit = { movie -> showEditMovieForm(movie) },
+        onDelete = { movie -> handleDeleteMovie(movie) },
+        onClose = {}
+    )
 
     private val confirmDialog = ConfirmDialog(container)
     private val alertDialog = AlertDialog(container)
 
     private fun loadStoredViewMode(): ViewMode {
         val stored = localStorage.getItem(VIEW_MODE_STORAGE_KEY)
-        return ViewMode.entries.firstOrNull { it.name == stored } ?: ViewMode.GRID
+        return ViewMode.entries.firstOrNull { it.name == stored } ?: if (isPhone()) ViewMode.LIST else ViewMode.GRID
     }
 
     private fun saveViewMode(mode: ViewMode) {
@@ -107,6 +114,7 @@ class MovieTable(private val container: Element) {
 
             // Main content
             div {
+                classes = setOf("app-page")
                 style = "max-width: 1400px; margin: 0 auto; padding: 32px 20px; font-family: 'Google Sans', 'Roboto', arial, sans-serif; background-color: #ffffff;"
 
                 div {
@@ -123,6 +131,7 @@ class MovieTable(private val container: Element) {
                 }
 
                 p {
+                    classes = setOf("page-intro")
                     style = "color: #5f6368; font-size: 15px; margin: 0 0 24px 0; line-height: 1.6;"
                     +"Your full film catalog in one place. Search, filter, and open any title to view or edit its metadata."
                 }
@@ -159,13 +168,34 @@ class MovieTable(private val container: Element) {
             loadMovies()
         }
 
-        // Close the sort dropdown when clicking outside it
+        installDropdownDismissal()
+    }
+
+    /** Close an open dropdown when clicking outside it. Installed once, as the page is redrawn many times. */
+    private fun installDropdownDismissal() {
+        if (dropdownDismissalInstalled) return
+        dropdownDismissalInstalled = true
         document.addEventListener("click", { event ->
-            val target = event.target as? Element
-            
-            val sortDropdown = target?.closest(".sort-dropdown")
-            if (sortDropdown == null && sortDropdownOpen) {
+            val target = event.target as? Element ?: return@addEventListener
+
+            if (sortDropdownOpen && target.closest(".sort-dropdown") == null) {
                 sortDropdownOpen = false
+                renderFilters()
+            }
+
+            val filterOpen = genreDropdownOpen || subgenreDropdownOpen || collectionDropdownOpen ||
+                countryDropdownOpen || mediaTypeDropdownOpen
+            if (filterOpen && target.closest(".multi-select-dropdown") == null) {
+                genreDropdownOpen = false
+                subgenreDropdownOpen = false
+                collectionDropdownOpen = false
+                countryDropdownOpen = false
+                mediaTypeDropdownOpen = false
+                genreSearchText = ""
+                subgenreSearchText = ""
+                collectionSearchText = ""
+                countrySearchText = ""
+                mediaTypeSearchText = ""
                 renderFilters()
             }
         })
@@ -187,6 +217,7 @@ class MovieTable(private val container: Element) {
         filtersContainer.innerHTML = ""
         filtersContainer.append {
             div {
+                classes = filterPanelClasses(filtersOpen)
                 style = """
                     padding: 20px;
                     background-color: #f8f9fa;
@@ -202,10 +233,11 @@ class MovieTable(private val container: Element) {
                         gap: 16px;
                         margin-bottom: 16px;
                     """.trimIndent()
-                    attributes["class"] = "filter-row-1"
+                    classes = setOf("filter-row-1", "filter-keep")
 
                     // Search input
                     div {
+                        classes = setOf("filter-search")
                         style = "min-width: 0;"
                         label {
                             htmlFor = "search-input"
@@ -244,8 +276,15 @@ class MovieTable(private val container: Element) {
                         }
                     }
 
+                    filterToggle(
+                        activeCount = selectedGenres.size + selectedSubgenres.size + selectedCollections.size +
+                            selectedCountries.size + selectedMediaTypes.size,
+                        isOpen = filtersOpen
+                    ) { filtersOpen = it }
+
                     // Sort controls
                     div {
+                        classes = setOf("filter-extra", "film-sort")
                         style = "display: flex; gap: 8px; align-items: flex-end;"
 
                         // Sort field dropdown (custom with chevrons)
@@ -712,6 +751,7 @@ class MovieTable(private val container: Element) {
 
                 if (hasActiveFilters) {
                     div {
+                        classes = setOf("filter-keep")
                         style = """
                             display: flex;
                             flex-wrap: wrap;
@@ -815,41 +855,7 @@ class MovieTable(private val container: Element) {
                     }
                 }
             }
-
-            // Add responsive CSS via style tag
-            style {
-                unsafe {
-                    +"""
-                        @media (max-width: 768px) {
-                            .filter-row-1 {
-                                grid-template-columns: 1fr !important;
-                            }
-                        }
-                    """.trimIndent()
-                }
-            }
         }
-
-        // Close dropdowns when clicking outside
-        document.addEventListener("click", { event ->
-            val target = event.target as? Element
-            if (target != null) {
-                val isInsideDropdown = target.closest(".multi-select-dropdown") != null
-                if (!isInsideDropdown && (genreDropdownOpen || subgenreDropdownOpen || collectionDropdownOpen || countryDropdownOpen || mediaTypeDropdownOpen)) {
-                    genreDropdownOpen = false
-                    subgenreDropdownOpen = false
-                    collectionDropdownOpen = false
-                    countryDropdownOpen = false
-                    mediaTypeDropdownOpen = false
-                    genreSearchText = ""
-                    subgenreSearchText = ""
-                    collectionSearchText = ""
-                    countrySearchText = ""
-                    mediaTypeSearchText = ""
-                    renderFilters()
-                }
-            }
-        })
     }
 
     private fun DIV.renderMultiSelectDropdown(
@@ -1351,6 +1357,7 @@ class MovieTable(private val container: Element) {
             } else if (viewMode == ViewMode.GRID) {
                 // Cards grid
                 div {
+                    classes = setOf("film-grid")
                     style = "display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px;"
 
                     paginatedMovies.forEach { movie ->
@@ -1596,6 +1603,7 @@ class MovieTable(private val container: Element) {
                 }
             } else if (viewMode == ViewMode.COMPACT) {
                 div {
+                    classes = setOf("compact-grid")
                     style = "display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px;"
                     paginatedMovies.forEach { movie -> compactMovieCard(movie) }
                 }
@@ -1608,6 +1616,7 @@ class MovieTable(private val container: Element) {
                         val listThumbUrl = coverThumbnailUrl(movie)
 
                         div {
+                            classes = setOf("film-row")
                             style = """
                                 display: flex;
                                 align-items: stretch;
@@ -1670,6 +1679,7 @@ class MovieTable(private val container: Element) {
 
                                 // Title
                                 h3 {
+                                    classes = setOf("film-row-title")
                                     style = "margin: 0; font-size: 17px; font-weight: 500; line-height: 1.3; color: #202124; font-family: 'Google Sans', 'Roboto', sans-serif; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
                                     onClickFunction = {
                                         metadataModal.show(movie)
@@ -1743,8 +1753,9 @@ class MovieTable(private val container: Element) {
                                 }
                             }
 
-                            // Actions
+                            // Actions; phones reach these from the movie's dialog instead
                             div {
+                                classes = setOf("film-row-actions")
                                 style = "display: flex; align-items: center; gap: 4px; flex-shrink: 0;"
 
                                 button {

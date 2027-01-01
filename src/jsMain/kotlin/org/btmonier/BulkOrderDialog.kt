@@ -43,11 +43,13 @@ class BulkOrderDialog(
         container.append {
             div {
                 id = BULK_ORDER_DIALOG_ID
+                classes = setOf("app-overlay")
                 style = modalOverlayStyle(1450)
                 onClickFunction = { event ->
                     if (event.target == document.getElementById(BULK_ORDER_DIALOG_ID)) close()
                 }
                 div {
+                    classes = setOf("app-sheet")
                     style = modalPanelStyle(760)
 
                     h2 {
@@ -159,6 +161,7 @@ class BulkOrderDialog(
                     }
 
                     div {
+                        classes = setOf("app-sheet-actions")
                         style = "display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;"
                         button {
                             style = secondaryButtonStyle()

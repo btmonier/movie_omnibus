@@ -37,6 +37,7 @@ class SettingsModal(
         container.append {
             div {
                 id = MODAL_ID
+                classes = setOf("app-overlay")
                 style = """
                     position: fixed;
                     top: 0;
@@ -55,6 +56,7 @@ class SettingsModal(
                 }
 
                 div {
+                    classes = setOf("app-sheet")
                     attributes["role"] = "dialog"
                     attributes["aria-label"] = "Settings"
                     style = """

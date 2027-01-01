@@ -73,6 +73,7 @@ class MoviePicker(
         container.append {
             div {
                 id = MODAL_ID
+                classes = setOf("app-overlay")
                 style = """
                     position: fixed;
                     top: 0;
@@ -91,6 +92,7 @@ class MoviePicker(
                 }
 
                 div {
+                    classes = setOf("app-sheet")
                     style = """
                         background-color: white;
                         padding: 24px;
@@ -139,6 +141,7 @@ class MoviePicker(
                     }
 
                     div {
+                        classes = setOf("app-sheet-actions")
                         style = "margin-top: 16px; display: flex; justify-content: flex-end;"
                         button {
                             style = """

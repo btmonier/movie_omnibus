@@ -57,6 +57,7 @@ private const val SEARCH_INPUT_ID = "wishlist-search-input"
 private const val SORT_DIRECTION_ID = "wishlist-sort-direction"
 private const val SELECTION_BAR_ID = "wishlist-selection-bar"
 private const val RESULTS_ID = "wishlist-results"
+private const val FILTERS_ID = "wishlist-filters"
 private const val SELECT_LINKS_ID = "wishlist-select-links"
 private const val SELECTION_STYLE_ID = "wishlist-selection-style"
 
@@ -110,7 +111,8 @@ class WishlistPage(private val container: Element) {
     private var budgetGoal = BudgetGoal.fromSlug(localStorage.getItem(BUDGET_GOAL_KEY))
         ?: if (localStorage.getItem(BUDGET_ANY_COUNT_KEY) == "true") BudgetGoal.FILL_BUDGET else BudgetGoal.COUNT
     private var budgetSkipPreorders = localStorage.getItem(BUDGET_SKIP_PREORDERS_KEY) == "true"
-    private var budgetExpanded = localStorage.getItem(BUDGET_EXPANDED_KEY) != "false"
+    // Starts closed on a phone, where it would push the wishlist off the screen
+    private var budgetExpanded = localStorage.getItem(BUDGET_EXPANDED_KEY)?.let { it != "false" } ?: !isPhone()
     private var budgetResult: BudgetPickResult? = null
 
     private val selectedIds = mutableSetOf<Int>()
@@ -153,6 +155,7 @@ class WishlistPage(private val container: Element) {
         // The cards stay on screen while loading and the scroll position is put
         // back afterwards, so a reload does not throw you to the top of the page
         val scrollY = window.scrollY
+        val page = PageHistory.pageKey
         isLoading = true
         renderResults()
         try {
@@ -192,7 +195,7 @@ class WishlistPage(private val container: Element) {
             renderFilterOptions()
             renderResults()
             renderSelectionBar()
-            window.scrollTo(0.0, scrollY)
+            if (PageHistory.pageKey == page) window.scrollTo(0.0, scrollY)
         }
     }
 
@@ -244,9 +247,7 @@ class WishlistPage(private val container: Element) {
         modal.show()
     }
 
-    private fun openRelease(releaseId: Int) {
-        ReleaseDetail(container, releaseId = releaseId, backLabel = "Back to Wishlist", onBack = { show() }).show()
-    }
+    private fun openRelease(releaseId: Int) = AppNav.openRelease(releaseId)
 
     private fun openStatusDialog(item: WishlistItem, target: WishlistStatus) {
         WishlistStatusDialog(container, item, target, defaultTaxRate) { updated ->
@@ -437,6 +438,7 @@ class WishlistPage(private val container: Element) {
             appNavbar(NavSection.WISHLIST, onCategoriesClosed = { reload() })
 
             div {
+                classes = setOf("app-page")
                 style = "max-width: 1400px; margin: 0 auto; padding: 32px 20px; font-family: 'Google Sans', 'Roboto', arial, sans-serif;"
 
                 div {
@@ -448,11 +450,13 @@ class WishlistPage(private val container: Element) {
                             +"Wishlist"
                         }
                         p {
+                            classes = setOf("page-intro")
                             style = "color: #5f6368; font-size: 15px; margin: 8px 0 0 0; line-height: 1.6;"
                             +"Releases you want, with their prices tracked. Order them, watch them ship, and they join your collection when they arrive."
                         }
                     }
                     div {
+                        classes = setOf("page-actions")
                         style = "display: flex; gap: 8px; flex-wrap: wrap;"
                         button {
                             id = "wishlist-refresh-all"
@@ -463,13 +467,22 @@ class WishlistPage(private val container: Element) {
                                 classes = setOf("mdi", if (isRefreshingAll) "mdi-loading mdi-spin" else "mdi-refresh")
                                 style = "font-size: 18px;"
                             }
-                            +if (isRefreshingAll) "Checking prices..." else "Refresh all prices"
+                            span {
+                                if (isRefreshingAll) {
+                                    +"Checking prices..."
+                                } else {
+                                    +"Refresh "
+                                    span { classes = setOf("desktop-only"); +"all " }
+                                    +"prices"
+                                }
+                            }
                             onClickFunction = { refreshAllPrices() }
                         }
                         button {
                             style = primaryButtonStyle("#e91e63") + " height: 40px;"
                             span { classes = setOf("mdi", "mdi-heart-plus"); style = "font-size: 18px;" }
-                            +"Add from blu-ray.com"
+                            span { classes = setOf("desktop-only"); +"Add from blu-ray.com" }
+                            span { classes = setOf("phone-only"); +"Add item" }
                             onClickFunction = { openAddForm() }
                         }
                     }
@@ -479,7 +492,7 @@ class WishlistPage(private val container: Element) {
                 div { id = "wishlist-budget"; style = "margin-bottom: 24px;" }
                 renderFilters()
                 div { id = RESULTS_ID }
-                div { id = SELECTION_BAR_ID; style = "position: sticky; bottom: 16px; z-index: 900; margin-top: 24px;" }
+                div { id = SELECTION_BAR_ID; classes = setOf("selection-dock"); style = "position: sticky; bottom: 16px; z-index: 900; margin-top: 24px;" }
             }
         }
         renderBudgetPicker()
@@ -703,8 +716,8 @@ class WishlistPage(private val container: Element) {
         return active.tagName in setOf("INPUT", "SELECT", "TEXTAREA") || active.isContentEditable
     }
 
-    /** Every dialog and overlay in the app is a fixed-position layer over the page. */
-    private fun isModalOpen(): Boolean = document.querySelector("[style*='position: fixed']") != null
+    /** Every dialog and overlay in the app carries this class. */
+    private fun isModalOpen(): Boolean = document.querySelector(".app-overlay") != null
 
     private fun renderSelectionBar() {
         val target = document.getElementById(SELECTION_BAR_ID) ?: return
@@ -719,12 +732,14 @@ class WishlistPage(private val container: Element) {
 
         target.append {
             div {
+                classes = setOf("selection-bar")
                 style = """
                     display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 20px;
                     background-color: #202124; color: white; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.25);
                 """.trimIndent()
-                span { classes = setOf("mdi", "mdi-checkbox-multiple-marked-outline"); style = "font-size: 24px; color: #f48fb1;" }
+                span { classes = setOf("mdi", "mdi-checkbox-multiple-marked-outline", "selection-icon"); style = "font-size: 24px; color: #f48fb1;" }
                 div {
+                    classes = setOf("selection-info")
                     style = "flex: 1; min-width: 200px;"
                     div {
                         style = "font-size: 16px; font-weight: 500;"
@@ -738,22 +753,34 @@ class WishlistPage(private val container: Element) {
                         +"About ${formatMoney(total + computeTax(total, defaultTaxRate))} with ${formatPercent(defaultTaxRate)} tax, before shipping."
                     }
                     div {
+                        classes = setOf("selection-hint")
                         style = "font-size: 11px; color: #9aa0a6; margin-top: 4px;"
                         +"Shift+click to select a range · Ctrl+A to select all shown · Esc to clear"
                     }
                 }
-                button {
-                    style = primaryButtonStyle("#e91e63") + if (linkCount == 0) " opacity: 0.55; cursor: default;" else ""
-                    disabled = linkCount == 0
-                    attributes["title"] = "Amazon where there is one, otherwise the page a price was logged at, the store with the current price, or blu-ray.com"
-                    span { classes = setOf("mdi", "mdi-open-in-new"); style = "font-size: 18px;" }
-                    +"Open purchase links ($linkCount)"
-                    onClickFunction = { openPurchaseLinks(selected, container) }
+                // Laid out as if it were not there, except on a phone, where the
+                // actions are a row of their own that scrolls sideways
+                div {
+                    classes = setOf("selection-actions")
+                    style = "display: contents;"
+                    button {
+                        style = primaryButtonStyle("#e91e63") + if (linkCount == 0) " opacity: 0.55; cursor: default;" else ""
+                        disabled = linkCount == 0
+                        attributes["title"] = "Amazon where there is one, otherwise the page a price was logged at, the store with the current price, or blu-ray.com"
+                        span { classes = setOf("mdi", "mdi-open-in-new"); style = "font-size: 18px;" }
+                        span {
+                            +"Open "
+                            span { classes = setOf("desktop-only"); +"purchase " }
+                            +"links ($linkCount)"
+                        }
+                        onClickFunction = { openPurchaseLinks(selected, container) }
+                    }
+                    bulkStepButton(selected, WishlistStatus.ORDERED, "Mark ordered")
+                    bulkStepButton(selected, WishlistStatus.SHIPPED, "Mark shipped")
+                    bulkStepButton(selected, WishlistStatus.OWNED, "Mark received")
                 }
-                bulkStepButton(selected, WishlistStatus.ORDERED, "Mark ordered")
-                bulkStepButton(selected, WishlistStatus.SHIPPED, "Mark shipped")
-                bulkStepButton(selected, WishlistStatus.OWNED, "Mark received")
                 button {
+                    classes = setOf("selection-clear")
                     style = "background: none; border: 1px solid #5f6368; color: white; padding: 9px 14px; border-radius: 4px; cursor: pointer; font-size: 14px;"
                     +"Clear"
                     onClickFunction = { setSelection(selectedIds.toList(), false) }
@@ -817,6 +844,7 @@ class WishlistPage(private val container: Element) {
         val s = summary ?: return
         target.append {
             div {
+                classes = setOf("summary-strip")
                 style = "display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;"
                 WishlistStatus.entries.forEach { status ->
                     val count = s.countsByStatus[status.name] ?: 0
@@ -850,6 +878,7 @@ class WishlistPage(private val container: Element) {
         onClick: (() -> Unit)? = null
     ) {
         div {
+            classes = setOf("summary-card")
             style = """
                 padding: 14px 16px;
                 border-radius: 10px;
@@ -931,6 +960,7 @@ class WishlistPage(private val container: Element) {
                 style = "background-color: white; border: 1px solid #e8eaed; border-radius: 12px; overflow: hidden;"
 
                 div {
+                    classes = setOf("budget-head")
                     style = "display: flex; align-items: center; gap: 12px; padding: 16px 20px; cursor: pointer;"
                     onClickFunction = {
                         budgetExpanded = !budgetExpanded
@@ -945,6 +975,7 @@ class WishlistPage(private val container: Element) {
                             +"Budget picker"
                         }
                         div {
+                            classes = setOf("page-intro")
                             style = "font-size: 13px; color: #5f6368; margin-top: 2px;"
                             +"Randomly picks items from your wishlist that fit a budget - a set number, the most spent, or the most items"
                         }
@@ -968,6 +999,7 @@ class WishlistPage(private val container: Element) {
 
     private fun FlowContent.renderBudgetControls() {
         div {
+            classes = setOf("budget-controls")
             style = "display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; padding-top: 16px;"
 
             div {
@@ -1256,14 +1288,23 @@ class WishlistPage(private val container: Element) {
         display: ${if (visible) "flex" else "none"}; align-items: center;
     """.trimIndent()
 
+    /** Filters that are on, not counting the search, which is always in view. */
+    private fun activeFilterCount(): Int = listOf(
+        selectedMediaType.isNotEmpty(), selectedDistributor.isNotEmpty(), selectedTag.isNotEmpty(),
+        selectedPriority != null, atTargetOnly, inStockOnly
+    ).count { it }
+
     private fun FlowContent.renderFilters() {
         div {
+            id = FILTERS_ID
+            classes = filterPanelClasses(isOpen = false)
             style = """
                 background-color: #f8f9fa; padding: 20px; border-radius: 12px; margin-bottom: 24px; border: 1px solid #e8eaed;
                 display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end;
             """.trimIndent()
 
             div {
+                classes = setOf("filter-search")
                 style = "flex: 2 1 240px; min-width: 200px;"
                 formLabel("Search")
                 div {
@@ -1290,6 +1331,8 @@ class WishlistPage(private val container: Element) {
                     }
                 }
             }
+
+            filterToggle(activeFilterCount(), isOpen = false)
 
             div {
                 style = "flex: 1 1 150px; min-width: 140px;"
@@ -1418,6 +1461,7 @@ class WishlistPage(private val container: Element) {
 
     /** Refill the option lists once the server reports what is in use. */
     private fun renderFilterOptions() {
+        syncFilterCount(document.getElementById(FILTERS_ID), activeFilterCount())
         fun refill(id: String, options: List<String>, selected: String, allLabel: String) {
             val select = document.getElementById(id) as? HTMLSelectElement ?: return
             select.innerHTML = ""
@@ -1541,6 +1585,7 @@ class WishlistPage(private val container: Element) {
 
     private fun FlowContent.cardGrid(groupItems: List<WishlistItem>) {
         div {
+            classes = setOf("wl-grid")
             style = "display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;"
             groupItems.forEach { itemCard(it) }
         }
@@ -1558,6 +1603,7 @@ class WishlistPage(private val container: Element) {
 
     private fun FlowContent.orderPanel(group: OrderGroup) {
         div {
+            classes = setOf("order-panel")
             style = "border: 1px solid #e8eaed; border-radius: 12px; background-color: #fafafa; padding: 14px;"
 
             div {
@@ -1811,6 +1857,7 @@ class WishlistPage(private val container: Element) {
             }
 
             div {
+                classes = setOf("wl-card-actions")
                 style = "display: flex; gap: 6px; padding: 10px 14px; border-top: 1px solid #f1f3f4; background-color: #fafafa; flex-wrap: wrap;"
                 item.status.next()?.let { next ->
                     button {
@@ -1856,6 +1903,7 @@ class WishlistPage(private val container: Element) {
 
     private fun FlowContent.iconButton(icon: String, title: String, color: String = "#5f6368", onClick: () -> Unit) {
         button {
+            classes = setOf("touch-icon")
             style = "background: none; border: none; cursor: pointer; color: $color; padding: 6px; border-radius: 4px; display: inline-flex;"
             attributes["title"] = title
             attributes["onmouseover"] = "this.style.backgroundColor='#f1f3f4'"

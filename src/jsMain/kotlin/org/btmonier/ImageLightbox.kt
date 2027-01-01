@@ -7,6 +7,10 @@ import kotlinx.html.dom.append
 import kotlinx.html.js.onClickFunction
 import org.w3c.dom.Element
 import org.w3c.dom.events.KeyboardEvent
+import kotlin.math.abs
+
+/** How far a finger has to travel sideways to count as a swipe. */
+private const val SWIPE_MIN_PX = 50.0
 
 /**
  * Image lightbox with slideshow capabilities.
@@ -52,6 +56,7 @@ object ImageLightbox {
         document.body?.append {
             div {
                 id = "image-lightbox-overlay"
+                classes = setOf("app-overlay")
                 style = """
                     position: fixed;
                     top: 0;
@@ -126,6 +131,7 @@ object ImageLightbox {
 
                 // Main content area
                 div {
+                    classes = setOf("lightbox-stage")
                     style = """
                         display: flex;
                         align-items: center;
@@ -136,6 +142,7 @@ object ImageLightbox {
                     // Previous button
                     if (hasMultiple) {
                         button {
+                            classes = setOf("lightbox-arrow")
                             style = """
                                 width: 50px;
                                 height: 50px;
@@ -164,6 +171,7 @@ object ImageLightbox {
 
                     // Image container
                     div {
+                        classes = setOf("lightbox-image")
                         style = """
                             display: flex;
                             flex-direction: column;
@@ -206,6 +214,7 @@ object ImageLightbox {
                     // Next button
                     if (hasMultiple) {
                         button {
+                            classes = setOf("lightbox-arrow")
                             style = """
                                 width: 50px;
                                 height: 50px;
@@ -236,6 +245,7 @@ object ImageLightbox {
                 // Keyboard hint
                 if (hasMultiple) {
                     div {
+                        classes = setOf("lightbox-hint")
                         style = """
                             position: absolute;
                             bottom: 20px;
@@ -251,6 +261,8 @@ object ImageLightbox {
             }
         }
 
+        if (hasMultiple) installSwipe()
+
         // Add CSS animations if not already present
         if (document.getElementById("lightbox-animations") == null) {
             val style = document.createElement("style")
@@ -263,6 +275,33 @@ object ImageLightbox {
             """.trimIndent()
             document.head?.appendChild(style)
         }
+    }
+
+    /** Swipe left for the next image and right for the previous one. */
+    private fun installSwipe() {
+        val overlay = document.getElementById("image-lightbox-overlay") ?: return
+        var startX = 0.0
+        var startY = 0.0
+        var tracking = false
+        overlay.addEventListener("touchstart", { event ->
+            // A second finger means a pinch to zoom, not a swipe
+            val touches = event.asDynamic().touches
+            tracking = touches.length == 1
+            if (tracking) {
+                startX = touches[0].clientX as Double
+                startY = touches[0].clientY as Double
+            }
+        })
+        overlay.addEventListener("touchend", { event ->
+            if (!tracking) return@addEventListener
+            tracking = false
+            val end = event.asDynamic().changedTouches[0]
+            val dx = (end.clientX as Double) - startX
+            val dy = (end.clientY as Double) - startY
+            if (abs(dx) > SWIPE_MIN_PX && abs(dx) > abs(dy)) {
+                if (dx < 0) navigateNext() else navigatePrevious()
+            }
+        })
     }
 
     private fun navigatePrevious() {

@@ -92,7 +92,8 @@ private fun submitJump(input: HTMLInputElement?, totalPages: Int, onPageChange: 
 
 /**
  * Renders the movie list pagination bar: first/previous, a numbered page strip, next/last,
- * a jump-to-page box for long collections, and the items-per-page selector.
+ * a jump-to-page box for long collections, and the items-per-page selector. Phones swap the
+ * page strip for "Page 3 of 40" (see app.css).
  *
  * [onPageChange] receives a 1-based page number that is already clamped to [totalPages].
  */
@@ -108,6 +109,7 @@ fun FlowContent.paginationControls(
     val hasNext = currentPage < totalPages
 
     div {
+        classes = setOf("pager")
         style = """
             margin-top: 32px;
             display: flex;
@@ -120,6 +122,7 @@ fun FlowContent.paginationControls(
         if (totalPages > 1) {
             // First page
             button {
+                classes = setOf("pager-edge")
                 style = arrowButtonStyle(hasPrevious, horizontalPadding = 12)
                 disabled = !hasPrevious
                 attributes["title"] = "First page"
@@ -145,10 +148,16 @@ fun FlowContent.paginationControls(
                 onClickFunction = { if (hasPrevious) onPageChange(currentPage - 1) }
             }
 
+            span {
+                classes = setOf("phone-only", "pager-status")
+                +"Page $currentPage of $totalPages"
+            }
+
             // Numbered page strip
             paginationWindow(currentPage, totalPages).forEach { item ->
                 when (item) {
                     is PageItem.Ellipsis -> span {
+                        classes = setOf("pager-page")
                         style = "padding: 10px 4px; font-size: 14px; color: $DISABLED_FG;"
                         attributes["aria-hidden"] = "true"
                         +"…"
@@ -157,6 +166,7 @@ fun FlowContent.paginationControls(
                     is PageItem.Page -> {
                         val active = item.number == currentPage
                         button {
+                            classes = setOf("pager-page")
                             style = numberButtonStyle(active)
                             disabled = active
                             attributes["aria-label"] = "Page ${item.number}"
@@ -188,6 +198,7 @@ fun FlowContent.paginationControls(
 
             // Last page
             button {
+                classes = setOf("pager-edge")
                 style = arrowButtonStyle(hasNext, horizontalPadding = 12)
                 disabled = !hasNext
                 attributes["title"] = "Last page"
@@ -203,6 +214,7 @@ fun FlowContent.paginationControls(
 
         if (totalPages >= JUMP_INPUT_MIN_PAGES) {
             div {
+                classes = setOf("pager-jump")
                 style = "margin-left: 16px; display: flex; align-items: center; gap: 8px;"
                 span {
                     style = "font-size: 13px; color: $DISABLED_FG;"
@@ -256,6 +268,7 @@ fun FlowContent.paginationControls(
 
         // Items per page selector
         div {
+            classes = setOf("pager-size")
             style = "margin-left: 16px; display: flex; align-items: center; gap: 8px;"
             span {
                 style = "font-size: 13px; color: $DISABLED_FG;"

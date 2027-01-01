@@ -7,6 +7,7 @@ import kotlinx.html.dom.append
 import kotlinx.html.js.onClickFunction
 import kotlinx.html.js.onInputFunction
 import org.w3c.dom.Element
+import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.HTMLSelectElement
 import org.w3c.dom.HTMLTextAreaElement
@@ -76,6 +77,7 @@ class CategoryManagementUI(private val container: Element, private val onClose: 
         container.append {
             div {
                 id = "category-management-modal"
+                classes = setOf("app-overlay")
                 style = """
                     position: fixed;
                     top: 0;
@@ -94,6 +96,7 @@ class CategoryManagementUI(private val container: Element, private val onClose: 
                 }
 
                 div {
+                    classes = setOf("app-sheet", "category-sheet")
                     style = """
                         background-color: white;
                         border-radius: 8px;
@@ -108,6 +111,7 @@ class CategoryManagementUI(private val container: Element, private val onClose: 
 
                     // Header
                     div {
+                        classes = setOf("category-head")
                         style = "padding: 20px 24px; border-bottom: 1px solid #dadce0; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;"
                         div {
                             h2 {
@@ -140,11 +144,13 @@ class CategoryManagementUI(private val container: Element, private val onClose: 
 
                     // Body: type rail on the left, entries on the right
                     div {
+                        classes = setOf("category-body")
                         style = "display: flex; min-height: 0; flex: 1;"
 
                         renderTypeRail()
 
                         div {
+                            classes = setOf("category-panel")
                             style = "flex: 1; min-width: 0; padding: 20px 24px; display: flex; flex-direction: column; overflow: hidden;"
                             renderPanelHeader()
 
@@ -163,10 +169,18 @@ class CategoryManagementUI(private val container: Element, private val onClose: 
         }
 
         renderEntryList()
+
+        // The phone rail scrolls sideways, and a redraw starts it from the left
+        if (isPhone()) {
+            val rail = document.querySelector(".category-rail") as? HTMLElement
+            val active = document.querySelector(".category-kind-active") as? HTMLElement
+            if (rail != null && active != null) rail.scrollLeft = (active.offsetLeft - 16).toDouble()
+        }
     }
 
     private fun FlowContent.renderTypeRail() {
         div {
+            classes = setOf("category-rail")
             style = """
                 width: 200px;
                 flex-shrink: 0;
@@ -179,6 +193,7 @@ class CategoryManagementUI(private val container: Element, private val onClose: 
             CategoryKind.entries.forEach { kind ->
                 val selected = kind == activeKind
                 div {
+                    classes = setOfNotNull("category-kind", if (selected) "category-kind-active" else null)
                     style = """
                         display: flex;
                         align-items: center;
@@ -384,6 +399,7 @@ class CategoryManagementUI(private val container: Element, private val onClose: 
 
     private fun FlowContent.renderEntrySummary(entry: CategoryEntryResponse) {
         div {
+            classes = setOf("category-entry")
             style = "display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;"
 
             div {

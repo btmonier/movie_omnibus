@@ -43,6 +43,7 @@ class LetterboxdUrlForm(
         container.append {
             div {
                 id = "letterboxd-url-modal"
+                classes = setOf("app-overlay")
                 style = """
                     position: fixed;
                     top: 0;
@@ -63,6 +64,7 @@ class LetterboxdUrlForm(
                 }
 
                 div {
+                    classes = setOf("app-sheet")
                     style = """
                         background-color: white;
                         padding: 30px;
@@ -152,6 +154,7 @@ class LetterboxdUrlForm(
                     // Buttons
                     div {
                         id = "url-form-buttons"
+                        classes = setOf("app-sheet-actions")
                         style = "display: flex; gap: 12px; justify-content: flex-end;"
 
                         button {

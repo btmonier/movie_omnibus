@@ -33,11 +33,13 @@ class PurchaseDialog(
         container.append {
             div {
                 id = PURCHASE_DIALOG_ID
+                classes = setOf("app-overlay")
                 style = modalOverlayStyle(1450)
                 onClickFunction = { event ->
                     if (event.target == document.getElementById(PURCHASE_DIALOG_ID)) close()
                 }
                 div {
+                    classes = setOf("app-sheet")
                     style = modalPanelStyle(620)
                     h2 {
                         style = "margin: 0 0 4px 0; color: #202124; font-size: 20px; display: flex; align-items: center; gap: 10px;"
@@ -51,6 +53,7 @@ class PurchaseDialog(
                     with(fields) { render(showHeading = false) }
 
                     div {
+                        classes = setOf("app-sheet-actions")
                         style = "display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;"
                         button {
                             style = secondaryButtonStyle()

@@ -38,7 +38,10 @@ class ReleaseBrowser(private val container: Element) {
     private var sortField: String = "title"
     private var sortDirection: String = "asc"
     private var viewMode: ReleaseViewMode = ReleaseViewMode.entries
-        .firstOrNull { it.name == localStorage.getItem(VIEW_MODE_STORAGE_KEY) } ?: ReleaseViewMode.GRID
+        .firstOrNull { it.name == localStorage.getItem(VIEW_MODE_STORAGE_KEY) } ?: if (isPhone()) ReleaseViewMode.LIST else ReleaseViewMode.GRID
+
+    /** Whether the phone layout's collapsed filters are showing. */
+    private var filtersOpen = false
 
     private var mediaTypeOptions: List<String> = emptyList()
     private var distributorOptions: List<String> = emptyList()
@@ -95,9 +98,7 @@ class ReleaseBrowser(private val container: Element) {
         mainScope.launch { loadReleases() }
     }
 
-    private fun openRelease(id: Int) {
-        ReleaseDetail(container, releaseId = id, onBack = { show() }).show()
-    }
+    private fun openRelease(id: Int) = AppNav.openRelease(id)
 
     /**
      * Enter a release by hand, without a film or a wishlist item behind it. The
@@ -146,6 +147,7 @@ class ReleaseBrowser(private val container: Element) {
             appNavbar(NavSection.PHYSICAL_MEDIA, onCategoriesClosed = { show() })
 
             div {
+                classes = setOf("app-page")
                 style = "max-width: 1400px; margin: 0 auto; padding: 32px 20px; font-family: 'Google Sans', 'Roboto', arial, sans-serif;"
 
                 div {
@@ -162,6 +164,7 @@ class ReleaseBrowser(private val container: Element) {
                 }
 
                 p {
+                    classes = setOf("page-intro")
                     style = "color: #5f6368; font-size: 15px; margin: 0 0 24px 0; line-height: 1.6;"
                     +"Every physical unit you own, listed once. Open a release to see which films are on it."
                 }
@@ -182,6 +185,7 @@ class ReleaseBrowser(private val container: Element) {
 
     private fun FlowContent.renderFilters() {
         div {
+            classes = filterPanelClasses(filtersOpen)
             style = """
                 background-color: #f8f9fa;
                 padding: 20px;
@@ -195,6 +199,7 @@ class ReleaseBrowser(private val container: Element) {
             """.trimIndent()
 
             div {
+                classes = setOf("filter-search")
                 style = "flex: 2 1 260px; min-width: 220px;"
                 filterLabel("Search")
                 div {
@@ -220,6 +225,8 @@ class ReleaseBrowser(private val container: Element) {
                     }
                 }
             }
+
+            filterToggle(activeFilterCount(), filtersOpen) { filtersOpen = it }
 
             div {
                 style = "flex: 1 1 150px; min-width: 140px;"
@@ -365,9 +372,12 @@ class ReleaseBrowser(private val container: Element) {
         }
     }
 
-    private fun hasActiveFilters(): Boolean =
-        searchText.isNotBlank() || selectedMediaType.isNotEmpty() || selectedDistributor.isNotEmpty() ||
-            selectedLocation.isNotEmpty() || collectionsOnly
+    /** Filters that are on, not counting the search, which is always in view. */
+    private fun activeFilterCount(): Int = listOf(
+        selectedMediaType.isNotEmpty(), selectedDistributor.isNotEmpty(), selectedLocation.isNotEmpty(), collectionsOnly
+    ).count { it }
+
+    private fun hasActiveFilters(): Boolean = searchText.isNotBlank() || activeFilterCount() > 0
 
     private fun clearSearch() {
         if (searchText.isBlank()) return
@@ -398,6 +408,7 @@ class ReleaseBrowser(private val container: Element) {
             ?.setAttribute("style", searchClearStyle(searchText.isNotBlank()))
         (document.getElementById(CLEAR_FILTERS_ID) as? HTMLElement)
             ?.setAttribute("style", clearFiltersStyle(hasActiveFilters()))
+        syncFilterCount(document.getElementById("release-filters"), activeFilterCount())
     }
 
     private fun searchClearStyle(visible: Boolean): String = """
@@ -444,6 +455,7 @@ class ReleaseBrowser(private val container: Element) {
             }
 
             div {
+                classes = setOf("results-head")
                 style = "margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;"
                 span {
                     style = "color: #5f6368; font-size: 14px;"
@@ -469,10 +481,12 @@ class ReleaseBrowser(private val container: Element) {
 
             when (viewMode) {
                 ReleaseViewMode.GRID -> div {
+                    classes = setOf("release-grid")
                     style = "display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px;"
                     releases.forEach { release -> releaseCard(release) }
                 }
                 ReleaseViewMode.COMPACT -> div {
+                    classes = setOf("compact-grid")
                     style = "display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px;"
                     releases.forEach { release -> compactReleaseCard(release) }
                 }
@@ -615,6 +629,7 @@ class ReleaseBrowser(private val container: Element) {
     /** One release per row: a thumbnail and everything else read across. */
     private fun FlowContent.releaseRow(release: ReleaseSummary, isFirst: Boolean) {
         div {
+            classes = setOf("release-row")
             style = """
                 display: flex;
                 align-items: center;
@@ -645,6 +660,7 @@ class ReleaseBrowser(private val container: Element) {
             div {
                 style = "flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px;"
                 div {
+                    classes = setOf("release-row-title")
                     style = "font-weight: 500; font-size: 15px; color: #202124; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
                     +displayTitle(release)
                 }
@@ -661,11 +677,13 @@ class ReleaseBrowser(private val container: Element) {
             }
 
             div {
+                classes = setOf("release-row-chips")
                 style = "display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 260px;"
                 releaseChips(release)
             }
 
             div {
+                classes = setOf("release-row-count")
                 style = "width: 72px; flex-shrink: 0; text-align: right; font-size: 13px; font-weight: 500; color: ${if (release.filmCount > 1) "#1a73e8" else "#5f6368"};"
                 +filmCountLabel(release)
             }

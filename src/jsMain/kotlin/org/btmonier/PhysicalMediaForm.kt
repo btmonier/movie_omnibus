@@ -218,6 +218,7 @@ class PhysicalMediaForm(
         container.append {
             div {
                 id = "physical-media-form-modal"
+                classes = setOf("app-overlay")
                 style = """
                     position: fixed;
                     top: 0;
@@ -238,6 +239,7 @@ class PhysicalMediaForm(
                 }
 
                 div {
+                    classes = setOf("app-sheet")
                     style = """
                         background-color: white;
                         padding: 30px;
@@ -262,6 +264,7 @@ class PhysicalMediaForm(
                     renderFormFields()
 
                     div {
+                        classes = setOf("app-sheet-actions")
                         style = "margin-top: 24px; display: flex; gap: 12px; justify-content: flex-end;"
 
                         button {

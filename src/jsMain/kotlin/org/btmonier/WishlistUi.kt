@@ -351,9 +351,11 @@ private fun showPurchaseLinksNotice(
     container.append {
         div {
             id = PURCHASE_LINKS_NOTICE_ID
+            classes = setOf("app-overlay")
             style = modalOverlayStyle(2000)
             onClickFunction = { event -> if (event.target == event.currentTarget) close() }
             div {
+                classes = setOf("app-sheet")
                 style = modalPanelStyle(520)
                 h2 {
                     style = "margin: 0 0 12px 0; font-size: 20px; font-weight: 500; color: #202124;"
@@ -388,6 +390,7 @@ private fun showPurchaseLinksNotice(
                     }
                 }
                 div {
+                    classes = setOf("app-sheet-actions")
                     style = "display: flex; justify-content: flex-end;"
                     button {
                         style = primaryButtonStyle()

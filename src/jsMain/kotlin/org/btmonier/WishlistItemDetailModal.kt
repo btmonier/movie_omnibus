@@ -77,18 +77,21 @@ class WishlistItemDetailModal(
         container.append {
             div {
                 id = DETAIL_ID
+                classes = setOf("app-overlay")
                 style = modalOverlayStyle(1300)
                 onClickFunction = { event ->
                     if (event.target == document.getElementById(DETAIL_ID)) close()
                 }
 
                 div {
+                    classes = setOf("app-sheet", "app-sheet-flush")
                     id = "$DETAIL_ID-panel"
                     style = modalPanelStyle(760) + " padding: 0;"
 
                     header()
 
                     div {
+                        classes = setOf("app-sheet-body")
                         style = "padding: 20px 24px 24px 24px;"
                         priceBlock()
                         storesBlock()
@@ -106,10 +109,12 @@ class WishlistItemDetailModal(
 
     private fun FlowContent.header() {
         div {
+            classes = setOf("detail-header")
             style = "display: flex; gap: 20px; padding: 24px 24px 0 24px;"
 
             val cover = item.displayImages().firstOrNull()?.imageUrl
             div {
+                classes = setOf("detail-cover")
                 style = "width: 120px; height: 160px; flex-shrink: 0; background-color: #f1f3f4; border-radius: 6px; display: flex; align-items: center; justify-content: center; overflow: hidden;"
                 if (cover != null) {
                     img {
@@ -133,6 +138,7 @@ class WishlistItemDetailModal(
                         +(item.title ?: "Untitled release")
                     }
                     button {
+                        classes = setOf("touch-icon")
                         style = "background: none; border: none; cursor: pointer; color: #5f6368; padding: 4px; flex-shrink: 0;"
                         attributes["title"] = "Close"
                         span { classes = setOf("mdi", "mdi-close"); style = "font-size: 22px;" }
@@ -168,6 +174,7 @@ class WishlistItemDetailModal(
         val cheapest = derivePrices(item.priceHistory).current
 
         div {
+            classes = setOf("price-stats")
             style = "display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 16px;"
             priceStat("Current", item.currentPrice, cheapest?.let { priceOriginLabel(it) }, highlight = true)
             priceStat("List price", item.listPrice, item.percentOffList?.let { "$it% off now" })
@@ -242,6 +249,7 @@ class WishlistItemDetailModal(
                 }
             } else {
                 table {
+                    classes = setOf("store-table")
                     style = "width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px;"
                     tbody {
                         item.vendorLinks.forEach { link -> vendorLinkRow(link) }
@@ -264,6 +272,7 @@ class WishlistItemDetailModal(
         div {
             style = "margin-top: 14px; padding: 12px; background-color: #f8f9fa; border-radius: 6px;"
             div {
+                classes = setOf("stack-form")
                 style = "display: grid; grid-template-columns: 2fr 1fr 100px auto; gap: 8px; align-items: end;"
                 div {
                     formLabel("Product page URL")
@@ -352,6 +361,7 @@ class WishlistItemDetailModal(
                 style = "padding: 8px 4px; text-align: right; white-space: nowrap; width: 56px;"
                 if (link.reader == VendorLinkReader.MANUAL) {
                     button {
+                        classes = setOf("touch-icon")
                         style = "background: none; border: none; cursor: pointer; color: #7627bb; padding: 2px;"
                         attributes["title"] = "Log a price at ${link.vendor}"
                         span { classes = setOf("mdi", "mdi-tag-plus-outline"); style = "font-size: 16px;" }
@@ -365,6 +375,7 @@ class WishlistItemDetailModal(
                     }
                 }
                 button {
+                    classes = setOf("touch-icon")
                     style = "background: none; border: none; cursor: pointer; color: #9aa0a6; padding: 2px;"
                     attributes["title"] = "Stop tracking ${link.vendor}"
                     span { classes = setOf("mdi", "mdi-link-variant-off"); style = "font-size: 16px;" }
@@ -646,6 +657,7 @@ class WishlistItemDetailModal(
                 }
             } else {
                 table {
+                    classes = setOf("history-table")
                     style = "width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px;"
                     thead {
                         tr {
@@ -689,6 +701,7 @@ class WishlistItemDetailModal(
                                     // what a site said.
                                     if (obs.source == PriceSource.MANUAL) {
                                         button {
+                                            classes = setOf("touch-icon")
                                             style = "background: none; border: none; cursor: pointer; color: #9aa0a6; padding: 2px;"
                                             attributes["title"] = "Edit this price"
                                             span { classes = setOf("mdi", "mdi-pencil-outline"); style = "font-size: 16px;" }
@@ -696,6 +709,7 @@ class WishlistItemDetailModal(
                                         }
                                     }
                                     button {
+                                        classes = setOf("touch-icon")
                                         style = "background: none; border: none; cursor: pointer; color: #9aa0a6; padding: 2px;"
                                         attributes["title"] = "Delete this observation"
                                         span { classes = setOf("mdi", "mdi-delete-outline"); style = "font-size: 16px;" }
@@ -727,6 +741,7 @@ class WishlistItemDetailModal(
                 }
             }
             div {
+                classes = setOf("stack-form", "stack-form-pair")
                 style = "display: grid; grid-template-columns: 1fr 1fr 1.5fr 1.5fr auto; gap: 8px; align-items: end;"
                 div {
                     formLabel("Price")

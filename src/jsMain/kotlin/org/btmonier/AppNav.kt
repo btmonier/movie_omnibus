@@ -29,36 +29,76 @@ enum class NavSection(
     val gradient: String,
     /** RGB of the button's glow, for `rgba(...)`. */
     val glow: String,
-    val group: NavGroup? = null
+    val group: NavGroup? = null,
+    val route: AppRoute,
+    /** What the phone tab bar calls it, where "Physical Media" would not fit. */
+    val shortLabel: String = label
 ) {
-    FILM("Film", "mdi-filmstrip-box-multiple", "#1a73e8 0%, #3949ab 100%", "26, 115, 232", NavGroup.COLLECTION),
-    PHYSICAL_MEDIA("Physical Media", "mdi-package-variant-closed", "#667eea 0%, #764ba2 100%", "102, 126, 234", NavGroup.COLLECTION),
-    WISHLIST("Wishlist", "mdi-heart-outline", "#e91e63 0%, #9c27b0 100%", "233, 30, 99"),
-    RANDOM("Random", "mdi-dice-multiple", "#667eea 0%, #764ba2 100%", "102, 126, 234")
+    FILM("Film", "mdi-filmstrip-box-multiple", "#1a73e8 0%, #3949ab 100%", "26, 115, 232", NavGroup.COLLECTION, AppRoute.Films),
+    PHYSICAL_MEDIA("Physical Media", "mdi-package-variant-closed", "#667eea 0%, #764ba2 100%", "102, 126, 234", NavGroup.COLLECTION, AppRoute.Releases, shortLabel = "Media"),
+    WISHLIST("Wishlist", "mdi-heart-outline", "#e91e63 0%, #9c27b0 100%", "233, 30, 99", route = AppRoute.Wishlist),
+    RANDOM("Random", "mdi-dice-multiple", "#667eea 0%, #764ba2 100%", "102, 126, 234", route = AppRoute.Random)
 }
 
 /**
- * Moves between the app's pages. The film page is kept as one instance,
- * so its filters, sort and page survive a trip to another page and back.
+ * Moves between the app's pages. The film page is kept as one instance, so its
+ * filters, sort and page survive a trip to another page and back. The others
+ * start fresh from the navbar, but are kept for Back (see [PageHistory]) to
+ * return to as they were left.
  */
 object AppNav {
     private lateinit var container: Element
     private lateinit var films: MovieTable
+    private var releases: ReleaseBrowser? = null
+    private var wishlist: WishlistPage? = null
+    private var random: RandomMoviePicker? = null
 
     fun start(root: Element) {
         container = root
         films = MovieTable(root)
         installMenuDismissal()
-        films.render()
+        suppressStickyHover()
+        PageHistory.start(root) { route -> show(route) }
+        show(PageHistory.route)
     }
 
     fun go(section: NavSection) {
-        window.scrollTo(0.0, 0.0)
+        PageHistory.open(section.route)
         when (section) {
-            NavSection.FILM -> films.render()
-            NavSection.PHYSICAL_MEDIA -> ReleaseBrowser(container).show()
-            NavSection.WISHLIST -> WishlistPage(container).show()
-            NavSection.RANDOM -> RandomMoviePicker(container).show()
+            NavSection.FILM -> Unit
+            NavSection.PHYSICAL_MEDIA -> releases = null
+            NavSection.WISHLIST -> wishlist = null
+            NavSection.RANDOM -> random = null
+        }
+        show(section.route)
+    }
+
+    fun openRelease(id: Int) {
+        val route = AppRoute.OneRelease(id)
+        PageHistory.open(route)
+        show(route)
+    }
+
+    private fun show(route: AppRoute) {
+        when (route) {
+            AppRoute.Films -> films.render()
+            AppRoute.Releases -> (releases ?: ReleaseBrowser(container).also { releases = it }).show()
+            AppRoute.Wishlist -> (wishlist ?: WishlistPage(container).also { wishlist = it }).show()
+            AppRoute.Random -> (random ?: RandomMoviePicker(container).also { random = it }).show()
+            is AppRoute.OneRelease -> ReleaseDetail(
+                container,
+                releaseId = route.id,
+                backLabel = when (PageHistory.cameFrom) {
+                    AppRoute.Wishlist -> "Back to Wishlist"
+                    else -> "Back to Physical Media"
+                },
+                onBack = { PageHistory.back(fallback = AppRoute.Releases) },
+                onUnavailable = { message ->
+                    PageHistory.back(fallback = AppRoute.Releases) {
+                        AlertDialog(container).show(title = "Error", message = message)
+                    }
+                }
+            ).show()
         }
     }
 
@@ -70,11 +110,8 @@ object AppNav {
 
     /** Adding a release lands on the physical media page, then on the new release. */
     fun addPhysicalMedia() {
-        window.scrollTo(0.0, 0.0)
-        ReleaseBrowser(container).apply {
-            show()
-            showAddForm()
-        }
+        go(NavSection.PHYSICAL_MEDIA)
+        releases?.showAddForm()
     }
 
     /**
@@ -93,6 +130,15 @@ object AppNav {
     /** The settings modal; [onCategoriesClosed] is passed on to [manageCategories]. */
     fun openSettings(onCategoriesClosed: () -> Unit) {
         SettingsModal(container, onCategoriesClosed).show()
+    }
+
+    /**
+     * A tap on a touch screen fires a mouseover with no mouseout to follow, so
+     * the inline hover effects would stay on whatever was tapped last.
+     */
+    private fun suppressStickyHover() {
+        if (!window.matchMedia("(hover: none)").matches) return
+        document.addEventListener("mouseover", { it.stopPropagation() }, true)
     }
 
     private fun installMenuDismissal() {
@@ -118,6 +164,9 @@ private fun isMenuOpen(group: NavGroup): Boolean =
  * to; clicking it scrolls back to the top, unless [onSubpage] (a page opened
  * from within that section, like one release), where it returns to the
  * section's own page.
+ *
+ * On a phone (see app.css) the section buttons give way to a tab bar fixed to
+ * the bottom of the screen, leaving the title, settings and sign out up here.
  */
 fun TagConsumer<*>.appNavbar(
     active: NavSection?,
@@ -125,6 +174,7 @@ fun TagConsumer<*>.appNavbar(
     onCategoriesClosed: () -> Unit = {}
 ) {
     nav {
+        classes = setOf("app-topbar")
         style = """
             position: sticky;
             top: 0;
@@ -186,6 +236,25 @@ fun TagConsumer<*>.appNavbar(
             }
         }
     }
+
+    nav {
+        classes = setOf("app-tabbar")
+        attributes["aria-label"] = "Sections"
+        NavSection.entries.forEach { section ->
+            a {
+                href = "#"
+                classes = setOfNotNull("app-tab", if (section == active) "app-tab-active" else null)
+                if (section == active) attributes["aria-current"] = "page"
+                attributes["aria-label"] = section.label
+                onClickFunction = { e ->
+                    e.preventDefault()
+                    navigate(section, active, onSubpage)
+                }
+                span { classes = setOf("mdi", section.icon) }
+                span { +section.shortLabel }
+            }
+        }
+    }
 }
 
 private fun navigate(section: NavSection, active: NavSection?, onSubpage: Boolean) {
@@ -218,6 +287,7 @@ private fun FlowContent.gradientNavLink(gradient: String, glow: String, isActive
     val ring = if (isActive) "0 0 0 2px #ffffff, " else ""
     a {
         href = "#"
+        classes = setOf("app-nav-link")
         style = """
             display: flex;
             align-items: center;

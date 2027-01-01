@@ -35,6 +35,7 @@ class ConfirmDialog(
         container.append {
             div {
                 id = "confirm-dialog-overlay"
+                classes = setOf("app-overlay")
                 style = """
                     position: fixed;
                     top: 0;
@@ -58,6 +59,7 @@ class ConfirmDialog(
                 }
 
                 div {
+                    classes = setOf("app-dialog")
                     style = """
                         background-color: white;
                         padding: 0;

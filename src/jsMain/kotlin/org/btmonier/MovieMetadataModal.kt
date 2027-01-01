@@ -8,10 +8,14 @@ import kotlinx.html.js.onClickFunction
 import org.w3c.dom.Element
 
 /**
- * Modal dialog for displaying detailed movie metadata.
+ * Modal dialog for displaying detailed movie metadata. [onEdit] and [onDelete],
+ * when given, add buttons that only phones show, whose film list has no room
+ * for them on its rows.
  */
 class MovieMetadataModal(
     private val container: Element,
+    private val onEdit: ((MovieMetadata) -> Unit)? = null,
+    private val onDelete: ((MovieMetadata) -> Unit)? = null,
     private val onClose: () -> Unit
 ) {
     private var currentMovie: MovieMetadata? = null
@@ -27,6 +31,7 @@ class MovieMetadataModal(
         container.append {
             div {
                 id = "movie-metadata-modal"
+                classes = setOf("app-overlay")
                 style = """
                     position: fixed;
                     top: 0;
@@ -49,6 +54,7 @@ class MovieMetadataModal(
                 }
 
                 div {
+                    classes = setOf("app-sheet")
                     style = """
                         background-color: white;
                         padding: 30px;
@@ -67,6 +73,7 @@ class MovieMetadataModal(
 
                     // Header with title and close button
                     div {
+                        classes = setOf("app-sheet-head")
                         style = "display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;"
                         h2 {
                             style = "margin: 0; color: #202124;"
@@ -89,6 +96,34 @@ class MovieMetadataModal(
                             onClickFunction = {
                                 close()
                                 onClose()
+                            }
+                        }
+                    }
+
+                    if (onEdit != null || onDelete != null) {
+                        div {
+                            classes = setOf("phone-only", "movie-phone-actions")
+                            onEdit?.let { edit ->
+                                button {
+                                    style = outlineButtonStyle("#1a73e8")
+                                    span { classes = setOf("mdi", "mdi-pencil-outline"); style = "font-size: 18px;" }
+                                    +"Edit"
+                                    onClickFunction = {
+                                        close()
+                                        edit(movie)
+                                    }
+                                }
+                            }
+                            onDelete?.let { delete ->
+                                button {
+                                    style = outlineButtonStyle("#d93025")
+                                    span { classes = setOf("mdi", "mdi-delete-outline"); style = "font-size: 18px;" }
+                                    +"Delete"
+                                    onClickFunction = {
+                                        close()
+                                        delete(movie)
+                                    }
+                                }
                             }
                         }
                     }

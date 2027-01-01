@@ -1,0 +1,861 @@
+/*
+ * Small-screen layout.
+ *
+ * The pages are styled inline in Kotlin, and those inline styles are the
+ * desktop layout. This file restyles the same elements for phones through the
+ * classes on them, which takes !important to win over an inline style. Nothing
+ * outside the media queries may change how the desktop looks.
+ *
+ * 640px is the phone width; isPhone() in MobileUi.kt has to agree with it.
+ */
+
+:root {
+    --tabbar-height: 56px;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Parts that only exist for the phone layout */
+.app-tabbar,
+.filter-toggle,
+.phone-only {
+    display: none;
+}
+
+/* The film page's search and sort stack sooner than the rest of the layout */
+@media (max-width: 768px) {
+    .filter-row-1 {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+/* ---- Dialogs: full-screen sheets on phones, held upright or sideways ---- */
+
+@media (max-width: 640px), (max-height: 480px) {
+    .app-sheet {
+        width: 100% !important;
+        max-width: none !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+        max-height: none !important;
+        border-radius: 0 !important;
+        padding: 16px 16px 0 !important;
+        box-sizing: border-box !important;
+        overscroll-behavior: contain;
+    }
+
+    .app-sheet > :last-child:not(.app-sheet-actions) {
+        margin-bottom: calc(16px + var(--safe-bottom)) !important;
+    }
+
+    /* These pad their own parts */
+    .app-sheet-flush,
+    .category-sheet {
+        padding: 0 !important;
+    }
+
+    .app-sheet-flush > :last-child {
+        margin-bottom: 0 !important;
+    }
+
+    .app-sheet-body {
+        padding: 16px 16px calc(24px + var(--safe-bottom)) !important;
+    }
+
+    /* So the close button does not scroll away */
+    .app-sheet-head {
+        position: sticky;
+        top: -16px; /* past the sheet's own padding */
+        z-index: 5;
+        margin: -16px -16px 12px !important;
+        padding: 8px 16px !important;
+        background-color: white;
+        border-bottom: 1px solid #e8eaed;
+    }
+
+    .app-sheet-head h2 {
+        font-size: 20px;
+    }
+
+    .app-sheet-head > button {
+        min-width: 44px;
+        min-height: 44px;
+        margin-right: -12px;
+        flex-shrink: 0;
+    }
+
+    /* Save and Cancel stay in reach however long the form is */
+    .app-sheet-actions {
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+        flex-shrink: 0;
+        margin: 16px -16px 0 !important;
+        padding: 12px 16px calc(12px + var(--safe-bottom)) !important;
+        background-color: white;
+        border-top: 1px solid #e8eaed;
+    }
+
+    .app-sheet-actions > button {
+        flex: 1;
+        min-height: 44px;
+        justify-content: center;
+    }
+
+    /* Set by PageHistory while a dialog is open, so the page behind it stays put */
+    .overlay-open body {
+        overflow: hidden;
+    }
+
+    .app-dialog {
+        max-height: 90vh !important;
+        max-height: 90dvh !important;
+        overflow-y: auto !important;
+        box-sizing: border-box !important;
+    }
+
+    .app-topbar {
+        position: static !important;
+    }
+}
+
+/* ---- Phones ---- */
+
+@media (max-width: 640px) {
+    /* iOS zooms the page in on any field with smaller text than this */
+    input,
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+
+    input[type="checkbox"] {
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+    }
+
+    .desktop-only,
+    .page-intro {
+        display: none !important;
+    }
+
+    body {
+        padding-bottom: calc(var(--tabbar-height) + var(--safe-bottom)) !important;
+    }
+
+    .phone-only {
+        display: revert;
+    }
+
+    .app-page {
+        padding: 16px 16px 24px !important;
+    }
+
+    .app-page h1 {
+        gap: 10px !important;
+        font-size: 24px !important;
+    }
+
+    .app-page h1 .mdi {
+        font-size: 26px !important;
+    }
+
+    .results-head {
+        flex-wrap: nowrap !important;
+    }
+
+    /* Navigation */
+    .app-topbar {
+        padding: 0 16px !important;
+    }
+
+    .app-topbar > div {
+        flex-wrap: nowrap !important;
+        min-height: 52px !important;
+        padding: 4px 0 !important;
+    }
+
+    .app-topbar h1 {
+        font-size: 20px !important;
+    }
+
+    .app-topbar .app-nav-link {
+        display: none !important;
+    }
+
+    .app-tabbar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 950;
+        display: flex;
+        box-sizing: border-box;
+        height: calc(var(--tabbar-height) + var(--safe-bottom));
+        padding-bottom: var(--safe-bottom);
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .app-tab {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        color: #bdc1c6;
+        font-size: 12px;
+        font-weight: 500;
+        text-decoration: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .app-tab .mdi {
+        font-size: 24px;
+        line-height: 1;
+    }
+
+    .app-tab-active {
+        color: #ffffff;
+        box-shadow: inset 0 3px 0 #8ab4f8;
+    }
+
+    /* Filters: the search stays, the rest waits behind a button */
+    .filter-panel {
+        padding: 12px !important;
+        margin-bottom: 16px !important;
+        gap: 12px !important;
+    }
+
+    .filter-panel:not(.filters-open) > :not(.filter-search):not(.filter-toggle):not(.filter-keep),
+    .filter-panel:not(.filters-open) .filter-extra {
+        display: none !important;
+    }
+
+    .filter-panel .filter-row-1 {
+        grid-template-columns: 1fr auto !important;
+        gap: 12px 8px !important;
+        margin-bottom: 0 !important;
+    }
+
+    .filter-panel.filters-open .filter-row-1 {
+        margin-bottom: 12px !important;
+    }
+
+    .filter-panel .filter-keep:not(.filter-row-1) {
+        margin-top: 12px;
+    }
+
+    /* Wide enough that only the button fits beside it */
+    .filter-search {
+        flex: 1 1 calc(100% - 140px) !important;
+        min-width: 0 !important;
+    }
+
+    /* The placeholder and the button beside it already say what this is */
+    .filter-search > label {
+        display: none !important;
+    }
+
+    .filter-toggle {
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 0 14px;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        color: #3c4043;
+        background-color: white;
+        border: 1px solid #dadce0;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+    .filter-toggle .mdi {
+        font-size: 18px;
+    }
+
+    .filter-toggle-count:not(:empty) {
+        min-width: 20px;
+        padding: 2px 4px;
+        box-sizing: border-box;
+        font-size: 12px;
+        color: white;
+        background-color: #1a73e8;
+        border-radius: 10px;
+    }
+
+    .filters-open > .filter-toggle,
+    .filters-open .filter-row-1 > .filter-toggle {
+        color: #1a73e8;
+        background-color: #e8f0fe;
+        border-color: #1a73e8;
+    }
+
+    /* Two to a row for the panels that are a flat list of fields */
+    .filter-panel.filters-open > div:not(.filter-search):not(.filter-keep):not(#filters-grid-container) {
+        flex: 1 1 calc(50% - 6px) !important;
+        min-width: 0 !important;
+    }
+
+    .film-sort {
+        grid-column: 1 / -1;
+        flex-wrap: wrap;
+    }
+
+    .film-sort > .sort-dropdown {
+        flex: 1;
+    }
+
+    /* The view buttons go on a line of their own, so need no spacer above them */
+    .film-sort > :last-child {
+        flex: 1 1 100%;
+    }
+
+    .film-sort > :last-child > label {
+        display: none !important;
+    }
+
+    .film-sort > :last-child button {
+        flex: 1;
+    }
+
+    /* Page headings and their buttons */
+    .page-actions {
+        width: 100%;
+    }
+
+    .page-actions > button {
+        flex: 1;
+        min-height: 44px;
+        padding: 0 10px !important;
+        justify-content: center;
+        white-space: nowrap;
+    }
+
+    /* Films and releases */
+    .film-grid,
+    .wl-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 12px !important;
+    }
+
+    .release-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px !important;
+    }
+
+    .compact-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+
+    .film-row {
+        padding: 12px !important;
+        gap: 12px !important;
+    }
+
+    .film-row-actions {
+        display: none !important;
+    }
+
+    .film-row-title,
+    .release-row-title {
+        white-space: normal !important;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    .movie-phone-actions {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+
+    .movie-phone-actions > button {
+        flex: 1;
+        min-height: 44px;
+        justify-content: center;
+    }
+
+    .release-row {
+        display: grid !important;
+        grid-template-columns: 48px minmax(0, 1fr) auto;
+        gap: 6px 12px !important;
+        padding: 12px !important;
+    }
+
+    .release-row > :first-child {
+        grid-row: 1 / 3;
+        align-self: start;
+    }
+
+    .release-row > :nth-child(2) {
+        grid-column: 2 / 4;
+    }
+
+    .release-row-chips {
+        justify-content: flex-start !important;
+        max-width: none !important;
+    }
+
+    .release-row-count {
+        width: auto !important;
+    }
+
+    .release-header {
+        padding: 16px !important;
+        gap: 16px !important;
+    }
+
+    .release-header-cover {
+        flex: 1 1 100% !important;
+        min-height: 0 !important;
+        padding: 12px;
+    }
+
+    .release-header-cover img {
+        max-height: 240px !important;
+    }
+
+    .release-header-info {
+        flex: 1 1 100% !important;
+        min-width: 0 !important;
+    }
+
+    .release-film-tools {
+        width: 100%;
+    }
+
+    .release-film-tools > input {
+        flex: 1;
+        min-width: 0 !important;
+        box-sizing: border-box;
+    }
+
+    .release-film-tools > button {
+        flex-shrink: 0;
+        min-height: 44px;
+    }
+
+    .release-film-row {
+        flex-wrap: wrap;
+        gap: 8px 12px !important;
+        padding: 12px !important;
+    }
+
+    .release-film-title {
+        flex: 1 1 calc(100% - 40px) !important;
+    }
+
+    .release-film-row > button {
+        flex: 1;
+        min-height: 40px;
+    }
+
+    /* Pagination */
+    .pager {
+        margin-top: 20px !important;
+    }
+
+    .pager-page,
+    .pager-edge,
+    .pager-jump {
+        display: none !important;
+    }
+
+    .pager-status {
+        display: inline;
+        flex: 1;
+        text-align: center;
+        font-size: 14px;
+        color: #3c4043;
+        white-space: nowrap;
+    }
+
+    .pager > button {
+        min-height: 44px;
+        padding: 0 16px !important;
+    }
+
+    .pager-size {
+        flex-basis: 100%;
+        justify-content: center;
+        margin: 8px 0 0 !important;
+    }
+
+    /* Wishlist */
+    .summary-strip {
+        display: flex !important;
+        gap: 8px !important;
+        margin: 0 -16px;
+        padding: 0 16px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .summary-strip::-webkit-scrollbar,
+    .selection-actions::-webkit-scrollbar,
+    .category-rail::-webkit-scrollbar {
+        display: none;
+    }
+
+    .summary-card {
+        flex: 0 0 auto;
+        min-width: 96px;
+        padding: 10px 12px !important;
+        white-space: nowrap;
+    }
+
+    .budget-head {
+        padding: 12px 16px !important;
+    }
+
+    .budget-controls > div {
+        flex: 1 1 calc(50% - 8px) !important;
+        min-width: 0 !important;
+    }
+
+    .budget-controls > button {
+        flex: 1;
+        min-height: 44px;
+        justify-content: center;
+    }
+
+    .order-panel {
+        padding: 10px !important;
+    }
+
+    .wl-check .mdi,
+    .wl-group-check {
+        font-size: 28px !important;
+    }
+
+    .wl-card-actions {
+        gap: 2px !important;
+        align-items: center;
+        padding: 8px 10px !important;
+    }
+
+    .wl-card-actions > button:not(.touch-icon) {
+        min-height: 44px;
+    }
+
+    .touch-icon {
+        min-width: 44px;
+        min-height: 44px;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .selection-dock {
+        bottom: calc(var(--tabbar-height) + var(--safe-bottom) + 8px) !important;
+    }
+
+    .selection-bar {
+        gap: 10px !important;
+        padding: 12px !important;
+    }
+
+    .selection-icon,
+    .selection-hint {
+        display: none !important;
+    }
+
+    .selection-info {
+        min-width: 0 !important;
+    }
+
+    .selection-clear {
+        order: 1;
+        min-height: 44px;
+    }
+
+    .selection-actions {
+        order: 2;
+        display: flex !important;
+        flex: 1 1 100%;
+        min-width: 0;
+        gap: 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .selection-actions > button {
+        flex-shrink: 0;
+        min-height: 44px;
+        white-space: nowrap;
+    }
+
+    /* Wishlist item dialog */
+    .detail-header {
+        gap: 14px !important;
+        padding: 16px 16px 0 !important;
+    }
+
+    .detail-cover {
+        width: 84px !important;
+        height: 112px !important;
+    }
+
+    .detail-header h2 {
+        font-size: 18px !important;
+    }
+
+    .detail-header .touch-icon {
+        margin: -10px -10px 0 0;
+    }
+
+    .price-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+    }
+
+    .stack-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+
+    /* The URL, and the buttons, take a line of their own */
+    .stack-form:not(.stack-form-pair) > :first-child,
+    .stack-form > :last-child {
+        grid-column: 1 / -1;
+    }
+
+    .stack-form > button,
+    .stack-form > :last-child > button {
+        flex: 1;
+        min-height: 44px;
+        justify-content: center;
+    }
+
+    .store-table tr,
+    .history-table tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+    }
+
+    .store-table td,
+    .history-table tbody td {
+        width: auto !important;
+    }
+
+    .store-table td:nth-child(3) {
+        text-align: left !important;
+        padding-top: 0 !important;
+    }
+
+    .store-table td:last-child,
+    .history-table td:last-child {
+        padding: 0 !important;
+    }
+
+    .history-table thead {
+        display: none;
+    }
+
+    /* Source and price on the first line, the date and buttons on the second */
+    .history-table tbody td:nth-child(1) {
+        order: 3;
+        color: #80868b !important;
+        padding-top: 0 !important;
+    }
+
+    .history-table tbody td:nth-child(2) {
+        order: 1;
+        overflow-wrap: anywhere;
+    }
+
+    .history-table tbody td:nth-child(3) {
+        order: 2;
+    }
+
+    .history-table tbody td:nth-child(4) {
+        order: 4;
+    }
+
+    /* Random picker */
+    .random-title {
+        margin-bottom: 16px !important;
+    }
+
+    #random-filters > .filter-toggle {
+        width: 100%;
+    }
+
+    .random-count {
+        margin-top: 8px !important;
+    }
+
+    #random-filters.filters-open > #filters-grid-container {
+        margin-top: 12px;
+    }
+
+    .random-pick {
+        margin-bottom: 20px !important;
+    }
+
+    .random-pick > button {
+        width: 100%;
+        padding: 16px !important;
+    }
+
+    .pick-card {
+        margin: 0 !important;
+        padding: 16px !important;
+    }
+
+    .pick-card h2 {
+        font-size: 22px !important;
+    }
+
+    .pick-card-section {
+        margin: 12px 0 !important;
+        padding: 16px !important;
+    }
+
+    #action-buttons-container {
+        flex-direction: column !important;
+        align-items: stretch !important;
+    }
+
+    #action-buttons-container .action-btn {
+        width: 100% !important;
+        max-width: none !important;
+        min-height: 44px;
+        box-sizing: border-box;
+    }
+
+    /* Movie form tables: a card per row, each cell with its heading */
+    .stacked-table {
+        display: block;
+        border: none !important;
+    }
+
+    .stacked-table thead {
+        display: none;
+    }
+
+    .stacked-table tbody,
+    .stacked-table tr {
+        display: block;
+    }
+
+    .stacked-table tr {
+        margin-bottom: 12px;
+        padding: 8px 12px;
+        border: 1px solid #dadce0 !important;
+        border-radius: 8px;
+    }
+
+    .stacked-table td {
+        display: flex;
+        gap: 12px;
+        padding: 6px 0 !important;
+        border: none !important;
+        overflow-wrap: anywhere;
+    }
+
+    .stacked-table td[data-label]::before {
+        content: attr(data-label);
+        flex: 0 0 84px;
+        font-weight: 500;
+        color: #5f6368;
+    }
+
+    .stacked-table td > button {
+        flex: 1;
+        min-height: 44px;
+        margin: 0 !important;
+    }
+
+    /* Manage Categories: the list of types turns into a row of tabs */
+    .category-head {
+        padding: 12px 16px !important;
+    }
+
+    .category-body {
+        flex-direction: column;
+    }
+
+    .category-rail {
+        position: relative;
+        display: flex;
+        width: 100% !important;
+        box-sizing: border-box;
+        padding: 0 !important;
+        border-right: none !important;
+        border-bottom: 1px solid #dadce0;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        scrollbar-width: none;
+    }
+
+    .category-kind {
+        flex: 0 0 auto;
+        border-left: none !important;
+        white-space: nowrap;
+    }
+
+    .category-kind-active {
+        box-shadow: inset 0 -3px 0 #1a73e8;
+    }
+
+    .category-panel {
+        padding: 16px 16px 0 !important;
+        min-height: 0;
+    }
+
+    .category-entry {
+        flex-direction: column;
+    }
+
+    .category-entry > :last-child {
+        width: 100%;
+    }
+
+    .category-entry > :last-child > button {
+        flex: 1;
+        min-height: 40px;
+    }
+}
+
+/* ---- Image viewer ---- */
+
+@media (max-width: 640px), (max-height: 480px) {
+    .lightbox-stage {
+        width: 100%;
+    }
+
+    .lightbox-image {
+        max-width: 100% !important;
+    }
+
+    .lightbox-arrow {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 1;
+        width: 44px !important;
+        height: 44px !important;
+        background-color: rgba(0, 0, 0, 0.45) !important;
+    }
+
+    .lightbox-image ~ .lightbox-arrow {
+        right: 8px;
+    }
+
+    .lightbox-arrow:first-child {
+        left: 8px;
+    }
+
+    .lightbox-hint {
+        display: none;
+    }
+}

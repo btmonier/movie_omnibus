@@ -74,6 +74,7 @@ class MovieForm(private val container: Element, private val onSave: suspend (Mov
         container.append {
             div {
                 id = "movie-form-modal"
+                classes = setOf("app-overlay")
                 style = """
                     position: fixed;
                     top: 0;
@@ -96,6 +97,7 @@ class MovieForm(private val container: Element, private val onSave: suspend (Mov
                 }
 
                 div {
+                    classes = setOf("app-sheet")
                     style = """
                         background-color: white;
                         padding: 30px;
@@ -117,6 +119,7 @@ class MovieForm(private val container: Element, private val onSave: suspend (Mov
                     renderFormFields()
 
                     div {
+                        classes = setOf("app-sheet-actions")
                         style = "margin-top: 24px; display: flex; gap: 12px; justify-content: flex-end;"
 
                         button {
@@ -343,6 +346,7 @@ class MovieForm(private val container: Element, private val onSave: suspend (Mov
                     }
                 } else {
                     table {
+                        classes = setOf("stacked-table")
                         style = """
                             width: 100%;
                             border-collapse: collapse;
@@ -398,10 +402,13 @@ class MovieForm(private val container: Element, private val onSave: suspend (Mov
                                     attributes["onmouseout"] = "this.style.backgroundColor='#ffffff'"
 
                                     td {
+
+                                        attributes["data-label"] = "Entry"
                                         style = "padding: 10px 12px; font-weight: 600; color: #202124; font-size: 14px;"
                                         +(media.entryLetter ?: "—")
                                     }
                                     td {
+                                        attributes["data-label"] = "Title"
                                         style = "padding: 10px 12px; color: #202124;"
                                         +(media.title ?: "—")
                                         if (media.isCollection) {
@@ -425,6 +432,7 @@ class MovieForm(private val container: Element, private val onSave: suspend (Mov
                                         }
                                     }
                                     td {
+                                        attributes["data-label"] = "Formats"
                                         style = "padding: 10px 12px;"
                                         media.mediaTypes.forEach { type ->
                                             val mediaLabel = when (type) {
@@ -448,18 +456,22 @@ class MovieForm(private val container: Element, private val onSave: suspend (Mov
                                         }
                                     }
                                     td {
+                                        attributes["data-label"] = "Distributor"
                                         style = "padding: 10px 12px; color: #5f6368;"
                                         +(media.distributor ?: "—")
                                     }
                                     td {
+                                        attributes["data-label"] = "Released"
                                         style = "padding: 10px 12px; color: #5f6368;"
                                         +(media.releaseDate ?: "—")
                                     }
                                     td {
+                                        attributes["data-label"] = "Location"
                                         style = "padding: 10px 12px; color: #5f6368;"
                                         +(media.location ?: "—")
                                     }
                                     td {
+                                        attributes["data-label"] = "Images"
                                         style = "padding: 10px 12px; color: #5f6368;"
                                         val mediaImages = media.displayImages()
                                         if (mediaImages.isNotEmpty()) {
@@ -573,6 +585,7 @@ class MovieForm(private val container: Element, private val onSave: suspend (Mov
                     }
                 } else {
                     table {
+                        classes = setOf("stacked-table")
                         style = "width: 100%; border-collapse: collapse; margin-bottom: 16px;"
                         thead {
                             style = "background-color: #f8f9fa;"
@@ -587,10 +600,12 @@ class MovieForm(private val container: Element, private val onSave: suspend (Mov
                             movie.watchedEntries.sortedByDescending { it.watchedDate }.forEach { entry ->
                                 tr {
                                     td {
+                                        attributes["data-label"] = "Date"
                                         style = "padding: 8px; border: 1px solid #dadce0; font-size: 13px;"
                                         +entry.watchedDate
                                     }
                                     td {
+                                        attributes["data-label"] = "Rating"
                                         style = "padding: 8px; border: 1px solid #dadce0; font-size: 13px;"
                                         if (entry.rating != null) {
                                             span {
@@ -602,6 +617,7 @@ class MovieForm(private val container: Element, private val onSave: suspend (Mov
                                         }
                                     }
                                     td {
+                                        attributes["data-label"] = "Notes"
                                         style = "padding: 8px; border: 1px solid #dadce0; font-size: 13px; color: #5f6368;"
                                         +(entry.notes?.take(50)?.let { if (entry.notes.length > 50) "$it..." else it } ?: "—")
                                     }

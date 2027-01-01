@@ -68,6 +68,7 @@ class WatchedForm(
         container.append {
             div {
                 id = "watched-form-modal"
+                classes = setOf("app-overlay")
                 style = """
                     position: fixed;
                     top: 0;
@@ -88,6 +89,7 @@ class WatchedForm(
                 }
 
                 div {
+                    classes = setOf("app-sheet")
                     style = """
                         background-color: white;
                         padding: 30px;
@@ -107,6 +109,7 @@ class WatchedForm(
                     renderFormFields()
 
                     div {
+                        classes = setOf("app-sheet-actions")
                         style = "margin-top: 24px; display: flex; gap: 12px; justify-content: flex-end;"
 
                         button {

@@ -20,7 +20,9 @@ class ReleaseDetail(
     private val container: Element,
     private val releaseId: Int,
     private val backLabel: String = "Back to Physical Media",
-    private val onBack: () -> Unit
+    private val onBack: () -> Unit,
+    /** Called with an error message when the release cannot be loaded. */
+    private val onUnavailable: (String) -> Unit
 ) {
     private var release: Release? = null
     private var films: List<ReleaseFilm> = emptyList()
@@ -37,6 +39,7 @@ class ReleaseDetail(
     private var defaultTaxRate: Double = DEFAULT_TAX_RATE
 
     fun show() {
+        val page = PageHistory.pageKey
         mainScope.launch {
             try {
                 release = fetchRelease(releaseId)
@@ -44,10 +47,11 @@ class ReleaseDetail(
                 // The purchase panel's store picker renders synchronously
                 StoreOptions.ensureLoaded()
             } catch (e: Exception) {
-                alertDialog.show(title = "Error", message = "Failed to load release: ${e.message}")
-                onBack()
+                if (PageHistory.pageKey == page) onUnavailable("Failed to load release: ${e.message}")
                 return@launch
             }
+            // Back may have been pressed while this was loading
+            if (PageHistory.pageKey != page) return@launch
             render()
             loadFilms()
         }
@@ -89,6 +93,7 @@ class ReleaseDetail(
             appNavbar(NavSection.PHYSICAL_MEDIA, onSubpage = true, onCategoriesClosed = { show() })
 
             div {
+                classes = setOf("app-page")
                 style = "max-width: 1100px; margin: 0 auto; padding: 32px 20px; font-family: 'Google Sans', 'Roboto', arial, sans-serif;"
 
                 a {
@@ -126,6 +131,7 @@ class ReleaseDetail(
                         }
 
                         div {
+                            classes = setOf("release-film-tools")
                             style = "display: flex; gap: 10px; align-items: center;"
 
                             input(type = InputType.text) {
@@ -173,6 +179,7 @@ class ReleaseDetail(
 
     private fun FlowContent.releaseHeader(current: Release) {
         div {
+            classes = setOf("release-header")
             style = """
                 display: flex;
                 flex-wrap: wrap;
@@ -185,6 +192,7 @@ class ReleaseDetail(
 
             val images = current.displayImages()
             div {
+                classes = setOf("release-header-cover")
                 style = """
                     flex: 0 0 200px;
                     min-height: 260px;
@@ -214,6 +222,7 @@ class ReleaseDetail(
             }
 
             div {
+                classes = setOf("release-header-info")
                 style = "flex: 1 1 380px; min-width: 300px;"
 
                 h1 {
@@ -495,6 +504,7 @@ class ReleaseDetail(
 
     private fun FlowContent.filmRow(film: ReleaseFilm, index: Int) {
         div {
+            classes = setOf("release-film-row")
             style = """
                 display: flex;
                 align-items: center;
@@ -522,6 +532,7 @@ class ReleaseDetail(
             }
 
             div {
+                classes = setOf("release-film-title")
                 style = "flex: 1; min-width: 0; cursor: pointer;"
                 onClickFunction = { openMovie(film.movieId) }
 
@@ -650,11 +661,13 @@ class ReleaseDetail(
         container.append {
             div {
                 id = dialogId
+                classes = setOf("app-overlay")
                 style = modalOverlayStyle()
                 onClickFunction = { event ->
                     if (event.target == document.getElementById(dialogId)) close()
                 }
                 div {
+                    classes = setOf("app-sheet")
                     style = modalPanelStyle(460)
                     h2 {
                         style = "margin: 0 0 4px 0; color: #202124; font-size: 20px;"
@@ -689,6 +702,7 @@ class ReleaseDetail(
                     }
 
                     div {
+                        classes = setOf("app-sheet-actions")
                         style = "display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;"
                         button {
                             style = secondaryButtonStyle()

@@ -31,6 +31,7 @@ class AlertDialog(
         container.append {
             div {
                 id = "alert-dialog-overlay"
+                classes = setOf("app-overlay")
                 style = """
                     position: fixed;
                     top: 0;
@@ -54,6 +55,7 @@ class AlertDialog(
                 }
 
                 div {
+                    classes = setOf("app-dialog")
                     style = """
                         background-color: white;
                         padding: 0;

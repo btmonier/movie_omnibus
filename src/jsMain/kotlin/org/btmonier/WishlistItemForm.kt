@@ -56,12 +56,14 @@ class WishlistItemForm(
         container.append {
             div {
                 id = FORM_ID
+                classes = setOf("app-overlay")
                 style = modalOverlayStyle(1400)
                 onClickFunction = { event ->
                     if (event.target == document.getElementById(FORM_ID)) close()
                 }
 
                 div {
+                    classes = setOf("app-sheet")
                     style = modalPanelStyle(680)
 
                     h2 {
@@ -86,6 +88,7 @@ class WishlistItemForm(
                     trackingSection()
 
                     div {
+                        classes = setOf("app-sheet-actions")
                         style = "display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;"
                         button {
                             style = secondaryButtonStyle()

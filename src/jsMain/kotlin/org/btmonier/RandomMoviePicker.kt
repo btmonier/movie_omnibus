@@ -40,6 +40,7 @@ class RandomMoviePicker(private val container: Element) {
     private val alertDialog = AlertDialog(container)
 
     fun show() {
+        val page = PageHistory.pageKey
         mainScope.launch {
             // Load filter options
             try {
@@ -52,6 +53,8 @@ class RandomMoviePicker(private val container: Element) {
             } catch (e: Exception) {
                 console.error("Error loading filter options:", e)
             }
+            // Back may have been pressed while this was loading
+            if (PageHistory.pageKey != page) return@launch
             render()
         }
     }
@@ -64,10 +67,12 @@ class RandomMoviePicker(private val container: Element) {
 
             // Main content
             div {
+                classes = setOf("app-page")
                 style = "max-width: 900px; margin: 0 auto; padding: 40px 20px; font-family: 'Google Sans', 'Roboto', arial, sans-serif;"
 
                 // Page title
                 div {
+                    classes = setOf("random-title")
                     style = "margin-bottom: 40px;"
                     h1 {
                         style = "font-family: 'Oswald', sans-serif; font-weight: 500; color: #202124; font-size: 28px; margin: 0; display: flex; align-items: center; gap: 12px; letter-spacing: 1px;"
@@ -81,12 +86,15 @@ class RandomMoviePicker(private val container: Element) {
 
                 // Description
                 p {
+                    classes = setOf("page-intro")
                     style = "color: #5f6368; font-size: 16px; margin-bottom: 32px; line-height: 1.6;"
                     +"Can't decide what to watch? Let fate decide! This picker will randomly select from your unwatched movies. Use the filters below to narrow down your options."
                 }
 
                 // Filters section
                 div {
+                    id = "random-filters"
+                    classes = filterPanelClasses(isOpen = false)
                     style = """
                         background-color: #f8f9fa;
                         padding: 24px;
@@ -96,9 +104,12 @@ class RandomMoviePicker(private val container: Element) {
                     """.trimIndent()
 
                     h3 {
+                        classes = setOf("desktop-only")
                         style = "margin: 0 0 20px 0; color: #202124; font-size: 16px; font-weight: 500;"
                         +"Filters (Optional)"
                     }
+
+                    filterToggle(activeFilterCount(), isOpen = false)
 
                     div {
                         id = "filters-grid-container"
@@ -292,6 +303,7 @@ class RandomMoviePicker(private val container: Element) {
 
                     // Available count and clear button
                     div {
+                        classes = setOf("filter-keep", "random-count")
                         style = "margin-top: 20px; display: flex; justify-content: space-between; align-items: center;"
                         
                         span {
@@ -320,6 +332,7 @@ class RandomMoviePicker(private val container: Element) {
 
                 // Pick button
                 div {
+                    classes = setOf("random-pick")
                     style = "text-align: center; margin-bottom: 40px;"
                     button {
                         id = "pick-button"
@@ -559,6 +572,7 @@ class RandomMoviePicker(private val container: Element) {
         } else if (pickedMovie != null) {
             val movie = pickedMovie!!
             div {
+                classes = setOf("pick-card")
                 style = """
                     background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
                     padding: 32px;
@@ -578,6 +592,7 @@ class RandomMoviePicker(private val container: Element) {
                 }
                 
                 div {
+                    classes = setOf("pick-card-section")
                     style = """
                         background-color: white;
                         padding: 24px;
@@ -654,6 +669,7 @@ class RandomMoviePicker(private val container: Element) {
                 // Physical Media Section
                 if (movie.physicalMedia.isNotEmpty()) {
                     div {
+                        classes = setOf("pick-card-section")
                         style = """
                             background-color: white;
                             padding: 24px;
@@ -991,7 +1007,11 @@ class RandomMoviePicker(private val container: Element) {
         })
     }
 
+    private fun activeFilterCount(): Int =
+        selectedGenres.size + selectedSubgenres.size + selectedCollections.size + selectedCountries.size + selectedMediaTypes.size
+
     private fun renderFiltersSection() {
+        syncFilterCount(document.getElementById("random-filters"), activeFilterCount())
         val filtersContainer = document.getElementById("filters-grid-container")
         filtersContainer?.innerHTML = ""
         filtersContainer?.append {
